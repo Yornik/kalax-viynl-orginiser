@@ -81,7 +81,7 @@ Your printer is smaller, for example a Prusa MINI (180 x 180 mm)? Choose
 | [`kallax_vinyl_divider.scad`](kallax_vinyl_divider.scad) | The model. Open it in OpenSCAD and use the Customizer. |
 | [`3mf/`](3mf) | Ready-to-slice 3MF files: `3mf/<size>/<flag style>/kallax_vinyl_divider_<letter>.3mf`, for A to Z and 0-9 |
 | [`export_3mf.sh`](export_3mf.sh) | Makes all 3MF files again (after you change settings) |
-| [`images/scenes/`](images/scenes) | Scene file and scripts that render the README pictures (OpenSCAD + Blender) |
+| [`images/scenes/`](images/scenes) | Scene file and scripts that render the README pictures (OpenSCAD + Blender), and [HANDOVER.md](images/scenes/HANDOVER.md) for rendering on your own GPU |
 | [`LICENSE`](LICENSE) | CC BY-NC-SA 4.0 |
 
 ## Make your own
@@ -233,13 +233,16 @@ This is a design review of the model, not a test of real prints.
 ## Rebuilding the pictures
 
 ```sh
-images/scenes/render.sh            # needs openscad and blender 4.x
-SAMPLES=16 images/scenes/render.sh # quick draft
+python images/scenes/render.py                            # needs OpenSCAD and Blender 4.4+
+python images/scenes/render.py --samples 32 --size 800 600 # quick draft
 ```
 
-`render.sh` exports each material of a scene from OpenSCAD as its own STL.
+`render.py` exports each material of a scene from OpenSCAD as its own STL.
 `render_blender.py` then lights the scene and renders it in Blender (Cycles),
-with soft shadows.
+with soft shadows. It uses the GPU when Blender finds one (OptiX on NVIDIA).
+The pictures in the repository now are low-resolution CPU drafts. See
+[`images/scenes/HANDOVER.md`](images/scenes/HANDOVER.md) for rendering the final
+ones on a PC with a GPU.
 
 ## License
 

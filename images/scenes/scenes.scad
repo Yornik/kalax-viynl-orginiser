@@ -51,7 +51,10 @@ if (scene == "printing") {
                  : (i % 2 == 0 ? "orange" : "orange_dark")))
             intersection() {
                 divider("A");
-                translate([-10, -10, i * layer]) cube([400, 400, layer]);
+                // start each slice a hair above the layer line: a slice that
+                // starts exactly on a top face (z = plate_thickness) keeps a
+                // zero-thickness sheet of it, which renders as a black film
+                translate([-10, -10, i * layer + 0.001]) cube([400, 400, layer - 0.001]);
             }
     translate([nozzle[0], nozzle[1], cut_z + 0.2]) {
         if (show("brass")) cylinder(h = 6, r1 = 0.4, r2 = 4, $fn = 32);

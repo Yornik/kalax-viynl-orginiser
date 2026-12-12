@@ -1,0 +1,88 @@
+# Rendering the README pictures on your own PC
+
+The pictures in `images/*.png` that are in the repository now are quick CPU
+drafts (640 x 480, few samples, no denoising). They come from a cloud
+machine without a GPU. Render the final ones on a PC with a decent GPU.
+
+## What you need
+
+- **Blender 4.4 or newer** from [blender.org](https://www.blender.org/download/).
+  For an NVIDIA RTX 50-series card (for example an RTX 5080), use 4.4 or newer:
+  older versions do not support those cards. The official build has OptiX and
+  the OpenImageDenoise denoiser.
+- **OpenSCAD** 2021.01 or newer from [openscad.org](https://openscad.org/downloads.html).
+- **Python 3.8+**.
+- This branch checked out: `claude/festive-ride-2klfhc`.
+
+## Run it yourself
+
+```sh
+python images/scenes/render.py
+```
+
+That renders all 12 pictures at 1600 x 1200 with 256 samples on the GPU
+(OptiX on NVIDIA), with denoising. On an RTX 5080, expect seconds per picture,
+not minutes. Options:
+
+```sh
+python images/scenes/render.py --samples 32 --size 800 600     # quick look
+python images/scenes/render.py --samples 1024 --size 2400 1800 # extra sharp
+python images/scenes/render.py --only standard-front-flag large_350-in-kallax-front
+```
+
+If OpenSCAD or Blender is not found, set `OPENSCAD` or `BLENDER` to the
+program's full path. On Windows, OpenSCAD's `openscad.com` gives the best
+console output.
+
+## Or hand it to Claude Code on your PC
+
+Open Claude Code in your clone of the repository and paste this:
+
+```text
+Check out the branch claude/festive-ride-2klfhc and pull it.
+
+Then render the README pictures for this repo on my GPU. Read
+images/scenes/HANDOVER.md first. The pipeline is images/scenes/render.py
+(OpenSCAD exports one STL per material from images/scenes/scenes.scad, then
+images/scenes/render_blender.py renders them in Blender Cycles).
+
+1. Check that Blender 4.4+ and OpenSCAD are installed and find their paths
+   (set the BLENDER / OPENSCAD environment variables for the run if they are
+   not on PATH). My GPU is an RTX 5080. Make sure the log line
+   "render device: OPTIX / ..." shows up. If it says CPU, find out why before
+   going on (Blender version, driver, Cycles device preferences).
+2. Do a draft pass: `python images/scenes/render.py --samples 32 --size 800 600`.
+   Look at every one of the 12 PNGs in images/ and check: subject well
+   framed and not cut off, orange plastic saturated (not washed out), soft
+   shadows visible, letters readable. The intended content of each picture is
+   in the "Pictures" table in images/scenes/HANDOVER.md. Fix camera values in
+   render.py (shots()) and lights/materials/exposure in render_blender.py until
+   all 12 look good. Do not change kallax_vinyl_divider.scad.
+3. Final pass: `python images/scenes/render.py --samples 512`. Look at all 12
+   again.
+4. Commit only images/*.png and any changes to images/scenes/, on the branch
+   claude/festive-ride-2klfhc, and push. Do not commit images/scenes/build/.
+   Tell me what you changed and anything that still looks off.
+```
+
+## Pictures
+
+| File | Should show |
+|---|---|
+| `*-print-bed.png` | The divider lying flat on a dark print bed, with the front flag face standing up at the front edge |
+| `*-printing-2colour.png` | Close-up of a `straight` tab mid-print: orange plate layers with a white letter half printed on top (after the filament change), with a nozzle above it |
+| `*-front-flag.png` | The `front` flag: an L-shaped face with a raised "B" and the 45° gusset behind it. The letter must be readable. |
+| `*-straight-flag.png` | The `straight` tab sticking forward out of the plate, with a readable letter on its side |
+| `*-in-kallax-front.png` / `*-in-kallax-straight.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, blue B) and their flags visible at the front |
+
+`*` is `standard` and `large_350`, so 12 pictures in all.
+
+## Settings worth knowing (render_blender.py)
+
+| Option | Default | Note |
+|---|---|---|
+| `--device` | `auto` | `auto` uses OptiX > CUDA > HIP > oneAPI > Metal > CPU |
+| `--samples` | 256 (render.py) | Adaptive sampling is on, so more samples mostly cost time in noisy areas |
+| `--exposure` | -1.0 | Darker or lighter overall |
+| `--view` | `Standard` | `AgX` gives softer highlights but less saturated orange |
+| Lights | key 18, fill 4, rim 10 | Power scales with scene size, see `area_light()` |

@@ -1,9 +1,9 @@
 # Render README pictures in Blender (Cycles) with soft lights and shadows.
 # License: CC BY-NC-SA 4.0. AI-generated, see README.md.
 #
-# Run:
+# Normally started by render.py. By hand:
 #   blender -b -P render_blender.py -- --out pic.png \
-#       --dir 1 -0.6 0.7 [--center x y z --dist d] part1.stl part2.stl ...
+#       --dir 1 -0.6 0.7 [--center x y z --dist d] [--device GPU] part1.stl ...
 # The material of each STL comes from the end of its file name
 # (..._orange.stl, ..._bed.stl, ...). Sizes are in mm.
 import argparse
@@ -22,7 +22,12 @@ ap.add_argument("--center", nargs=3, type=float)
 ap.add_argument("--dist", type=float)
 ap.add_argument("--lens", type=float, default=50)
 ap.add_argument("--samples", type=int, default=96)
+ap.add_argument("--exposure", type=float, default=-1.0)
+ap.add_argument("--look", default="None")
+ap.add_argument("--view", default="Standard")
 ap.add_argument("--size", nargs=2, type=int, default=[1600, 1200])
+ap.add_argument("--device", choices=["auto", "GPU", "CPU"], default="auto",
+                help="auto: use a GPU if Blender finds one (OptiX/CUDA/HIP/oneAPI/Metal)")
 ap.add_argument("stls", nargs="+")
 a = ap.parse_args(argv)
 
@@ -112,7 +117,7 @@ def area_light(name, offset, power, sz):
 
 
 area_light("key", (1.2, -0.8, 1.6), 18, 0.5)
-area_light("fill", (-0.6, -1.4, 0.6), 8, 1.2)
+area_light("fill", (-0.6, -1.4, 0.6), 4, 1.2)
 area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5)
 
 # --- camera -----------------------------------------------------------------
@@ -134,22 +139,59 @@ cam_d.clip_start = 0.001
 cam_d.clip_end = 100
 
 # --- render settings --------------------------------------------------------
+def pick_device(want):
+    """Turn on the best GPU backend Blender offers; OptiX first for NVIDIA RTX."""
+    if want == "CPU":
+        return "CPU"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+        try:
+            prefs.compute_device_type = backend
+        except TypeError:
+            continue  # backend not in this build
+        prefs.get_devices()
+        gpus = [d for d in prefs.devices if d.type == backend]
+        if gpus:
+            for d in prefs.devices:
+                d.use = d.type == backend
+            print("render device:", backend, "/", ", ".join(d.name for d in gpus))
+            return "GPU"
+    if want == "GPU":
+        sys.exit("--device GPU: Blender found no usable GPU")
+    print("render device: CPU (no GPU found)")
+    return "CPU"
+
+
 scene.render.engine = "CYCLES"
-scene.cycles.device = "CPU"
+scene.cycles.device = pick_device(a.device)
 scene.cycles.samples = a.samples
-# Denoise when this Blender build has OpenImageDenoise; otherwise rely on
-# more samples (Ubuntu's Blender package is built without it).
-scene.cycles.use_denoising = getattr(bpy.app.build_options, "openimagedenoise", False)
+scene.cycles.use_denoising = True  # turned off below if this build lacks OIDN
+try:
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+except TypeError:
+    pass
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.adaptive_threshold = 0.02
 scene.cycles.max_bounces = 6
 scene.render.resolution_x, scene.render.resolution_y = a.size
 scene.render.film_transparent = False
 try:
-    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.view_transform = a.view
 except TypeError:
     scene.view_settings.view_transform = "Filmic"
-scene.view_settings.look = "None"
+scene.view_settings.exposure = a.exposure
+try:
+    scene.view_settings.look = a.look
+except TypeError:
+    scene.view_settings.look = "None"
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = os.path.abspath(a.out)
-bpy.ops.render.render(write_still=True)
+try:
+    bpy.ops.render.render(write_still=True)
+except RuntimeError as e:
+    # e.g. Ubuntu's Blender package is built without OpenImageDenoise
+    if "Denoise" not in str(e):
+        raise
+    print("no OpenImageDenoise in this Blender build: rendering without denoising")
+    scene.cycles.use_denoising = False
+    bpy.ops.render.render(write_still=True)
