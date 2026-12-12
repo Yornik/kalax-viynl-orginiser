@@ -1,5 +1,5 @@
 # Build all 3MF files from the OpenSCAD source and publish them as a GitHub
-# Release with the flat zips (the same ones that go to Printables).
+# Release with the flat zips.
 #
 # Runs when the model or the build scripts change on main, or by hand
 # (Actions > Release > Run workflow).

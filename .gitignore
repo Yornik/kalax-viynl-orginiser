@@ -1,5 +1,5 @@
 images/scenes/build/
-# release zips are built for Printables, not stored in git
+# release zips are built by the release workflow, not stored in git
 *.zip
 build/
 dist/

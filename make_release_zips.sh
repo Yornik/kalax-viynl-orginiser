@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the flat release zips (for GitHub Releases and Printables) from a
-# folder of exported 3MF files. No subfolders inside the zips: Printables
-# flattens them, and every 3MF file name is unique anyway.
+# Build the flat release zips from a folder of exported 3MF files. No
+# subfolders inside the zips: every 3MF file name is unique, so they are
+# not needed.
 #
 #   ./make_release_zips.sh [3MF folder] [output folder]
 #   ./make_release_zips.sh 3mf dist          # the defaults

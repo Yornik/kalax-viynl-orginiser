@@ -6,7 +6,7 @@
 #   standard-220mm-bed_side-tab   standard-220mm-bed_bent-tab
 #   large-350mm-bed_side-tab      large-350mm-bed_bent-tab
 # Every file name is unique, so the files can also be put in one flat folder
-# or zip (Printables flattens folders in a zip).
+# or zip.
 #
 #   ./export_3mf.sh               # all 108 files into 3mf/
 #   OUT=/tmp/x ./export_3mf.sh    # somewhere else
