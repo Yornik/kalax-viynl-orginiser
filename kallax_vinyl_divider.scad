@@ -1,9 +1,9 @@
 // IKEA KALLAX vinyl record letter divider
 // ------------------------------------------------------------
 // A thin divider that stands between LP records in an IKEA KALLAX
-// cube. A "flag" sticks out of the front edge, past the record
-// spines, with a face that looks forward so you can read the letter
-// from the front of the shelf.
+// cube. A tab with a letter sticks out of the front edge, past the
+// record spines. Two styles: a flat "side" tab, and a "bent" tab with
+// a face that looks forward so you read the letter head-on.
 //
 // This code was generated with the help of AI. See README.md for the
 // full disclaimer. No warranty, use at your own risk.
@@ -11,8 +11,8 @@
 // License: CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 //
-// Print orientation: the divider lies flat on the bed and the flag
-// face stands straight up from the bed, so it prints without supports.
+// Print orientation: the divider lies flat on the bed (and the face of
+// the bent tab stands upright on it), so it prints without supports.
 //
 // Batch export example (one STL per letter):
 //   for L in A B C D; do
@@ -22,7 +22,7 @@
 // ------------------------------------------------------------
 
 /* [Letter] */
-// Text on the flag. One letter works best, but "0-9" or "XYZ" also fit.
+// Text on the tab. One letter works best, but "0-9" or "XYZ" also fit.
 letter = "A";
 // Font, as OpenSCAD writes it (Help > Font List)
 font = "Liberation Sans:style=Bold";
@@ -56,18 +56,20 @@ lightening_window = true;
 // Border kept around the window (mm)
 window_border = 25; // [15:1:60]
 
-/* [Flag] */
-// front: an L-shaped flag with a face that looks forward, readable straight
-//        from the front, but the face covers a few spines of the records next to it.
-// straight: a flat tab sticking straight out of the front edge. It covers no
-//        spines, you read it from the side, and the letter sits on top of the tab,
-//        so you can print it in a second colour with a filament change.
-flag_style = "front"; // [front, straight]
-// How far the "front" flag arm sticks out of the front edge of the plate (mm)
+/* [Tab] */
+// side: a flat tab that sticks out of the front edge, in the plane of the
+//        plate. It covers no spines, you read it from the side, and the letter sits on
+//        top of the tab, so you can print it in a second colour with a filament change.
+// bent:  an L-shaped tab with a face that looks forward, readable head-on from the
+//        front, but the face covers a few spines of the records next to it.
+flag_style = "side"; // [side, bent]
+// the old names still work: "straight" = "side", "front" = "bent"
+style = flag_style == "straight" ? "side" : flag_style == "front" ? "bent" : flag_style;
+// How far the arm of the "bent" tab sticks out of the front edge of the plate (mm)
 flag_reach = 15; // [0:1:60]
-// How far the "straight" tab sticks out of the front edge of the plate (mm)
-straight_reach = 35; // [20:1:80]
-// "straight" only: also engrave the letter, mirrored, in the bed side of the tab
+// How far the "side" tab sticks out of the front edge of the plate (mm)
+side_reach = 35; // [20:1:80]
+// "side" only: also engrave the letter, mirrored, in the bed side of the tab
 letter_both_sides = true;
 // Flag height (mm, measured upward when the divider stands)
 flag_height = 40; // [20:1:80]
@@ -75,7 +77,7 @@ flag_height = 40; // [20:1:80]
 flag_width = 30; // [15:1:60]
 // Thickness of the forward-facing flag face (mm)
 flag_face_thickness = 3.0; // [1.6:0.2:5]
-// Size of the 45 degree gusset behind the "front" flag face (mm, 0 = none)
+// Size of the 45 degree gusset behind the face of the "bent" tab (mm, 0 = none)
 flag_gusset = 10; // [0:1:25]
 // Gap between the top of the plate and the top of the flag (mm)
 flag_top_offset = 10; // [0:1:100]
@@ -96,10 +98,10 @@ eps = 0.01;
 // ------------------------------------------------------------
 
 // Footprints on the bed (plate + flag + letter):
-//   standard:  front 199 x 200 mm, straight 215 x 200 mm  -> 220 mm beds and up
-//   large_350: front 319 x 314 mm, straight 335 x 314 mm  -> 350 mm beds
+//   standard:  bent 199 x 200 mm, side 215 x 200 mm     -> 220 mm beds and up
+//   large_350: bent 319 x 314 mm, side 335 x 314 mm     -> 350 mm beds
 // The large plate is a bit shallower than a sleeve (300 vs 314 mm) so the
-// straight tab still fits a 350 mm bed; its front lines up with the sleeves.
+// side tab still fits a 350 mm bed; its front lines up with the sleeves.
 plate_depth =
     size_preset == "standard"  ? 180 :
     size_preset == "large_350" ? 300 :
@@ -129,9 +131,9 @@ module round_inside_corners(r) {
 module flag_tab_2d() {
     // the part of the flag that lies in the plane of the plate
     x0 = plate_depth - corner_radius - 1;   // starts inside the plate
-    if (flag_style == "straight") {
+    if (style == "side") {
         translate([x0, flag_y0]) {
-            rounded_rect([straight_reach + corner_radius + 1, flag_height], flag_radius);
+            rounded_rect([side_reach + corner_radius + 1, flag_height], flag_radius);
             square([corner_radius + 1 + flag_radius, flag_height]);
         }
     } else {
@@ -214,12 +216,12 @@ module chamfered_slab(h, c) {
 module plate(txt = letter) {
     difference() {
         chamfered_slab(plate_thickness, edge_chamfer) plate_2d();
-        if (flag_style == "straight" && letter_both_sides)
+        if (style == "side" && letter_both_sides)
             // bed side of the tab, mirrored so it reads right from that side
             translate([0, 0, -eps])
                 linear_extrude(min(0.6, plate_thickness / 3) + eps)
-                    translate([2 * (plate_depth + straight_reach / 2), 0]) mirror([1, 0])
-                        straight_letter_2d(txt);
+                    translate([2 * (plate_depth + side_reach / 2), 0]) mirror([1, 0])
+                        side_letter_2d(txt);
         if (engrave_plate)
             translate([plate_depth - window_border - flag_height / 2,
                        flag_y0 + flag_height / 2,
@@ -264,27 +266,27 @@ module flag_letter(txt = letter) {
                 fitted_text_2d(txt, flag_width - 4, flag_height * letter_scale);
 }
 
-// ---- "straight" flag: a flat tab in the plane of the plate ---------------
+// ---- "side" tab: a flat tab in the plane of the plate ---------------
 
-module straight_letter_2d(txt) {
-    translate([plate_depth + straight_reach / 2, flag_y0 + flag_height / 2])
+module side_letter_2d(txt) {
+    translate([plate_depth + side_reach / 2, flag_y0 + flag_height / 2])
         // 3 mm margin to the front and back of the tab
-        fitted_text_2d(txt, straight_reach - 6, min(flag_height, straight_reach) * letter_scale);
+        fitted_text_2d(txt, side_reach - 6, min(flag_height, side_reach) * letter_scale);
 }
 
-module straight_flag(txt) {
+module side_tab(txt) {
     // the tab itself is part of plate_2d(); the bed-side engraving is cut in plate()
     // top side: raised letter. It starts at z = plate_thickness, so a filament
     // change at that layer prints it in a second colour.
     translate([0, 0, plate_thickness - eps])
-        linear_extrude(letter_depth + eps) straight_letter_2d(txt);
+        linear_extrude(letter_depth + eps) side_letter_2d(txt);
 }
 
 module divider(txt = letter) {
     union() {
         plate(txt);
-        if (flag_style == "straight") {
-            straight_flag(txt);
+        if (style == "side") {
+            side_tab(txt);
         } else {
             flag_face();
             flag_letter(txt);

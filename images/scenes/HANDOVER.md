@@ -36,7 +36,7 @@ not minutes. Options:
 ```sh
 python images/scenes/render.py --samples 32 --size 800 600     # quick look
 python images/scenes/render.py --samples 1024 --size 2400 1800 # extra sharp
-python images/scenes/render.py --only standard-front-flag large_350-in-kallax-front
+python images/scenes/render.py --only standard-bent-tab large_350-in-kallax-bent-tab
 ```
 
 If OpenSCAD or Blender is not found, set `OPENSCAD` or `BLENDER` to the
@@ -80,17 +80,17 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 
 | File | Should show |
 |---|---|
-| `*-print-bed.png` | The divider lying flat on a dark print bed, with the front flag face standing up at the front edge |
-| `*-printing-2colour.png` | Close-up of a `straight` tab mid-print: orange plate layers with a galaxy-black letter half printed on top (after the filament change), with a nozzle above it |
-| `*-front-flag.png` | The `front` flag: an L-shaped face with a raised "B" and the 45° gusset behind it. The letter must be readable. |
-| `*-straight-flag.png` | The `straight` tab sticking forward out of the plate, with a readable letter on its side |
-| `*-in-kallax-front.png` / `*-in-kallax-straight.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, galaxy-black B) and their flags visible at the front |
+| `*-print-bed.png` | The divider lying flat on a dark print bed, with the face of the bent tab standing up at the front edge |
+| `*-printing-2colour.png` | Close-up of a `side` tab mid-print: orange plate layers with a galaxy-black letter half printed on top (after the filament change), with a nozzle above it |
+| `*-bent-tab.png` | The `bent` tab: an L-shaped face with a raised "B" and the 45° gusset behind it. The letter must be readable. |
+| `*-side-tab.png` | The `side` tab sticking forward out of the plate, with a readable letter on its side |
+| `*-in-kallax-bent-tab.png` / `*-in-kallax-side-tab.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, galaxy-black B) and their flags visible at the front |
 
-| `standard-front-flag-macro.png` | Macro of the finished `front` flag (about 65 mm wide), with 0.2 mm layer lines running vertically across the face and the letter, and shallow depth of field |
+| `standard-bent-tab-macro.png` | Macro of the finished `bent` tab (about 65 mm wide), with 0.2 mm layer lines running vertically across the face and the letter, and shallow depth of field |
 
-| `printables-cover.png` / `printables-cover-straight.png` | Printables cover (and an alternative): one KALLAX cube with dark LP sleeves and 5 dividers A to E in orange, blue, green, yellow and red, as a plain living-room product photo, 2400 x 1800, with the disclosure label "3D render · Design made with AI assistance". The `-clean.png` files are the same renders without the label. |
+| `printables-cover.png` / `printables-cover-side-tab.png` | Printables cover (and an alternative): one KALLAX cube with dark LP sleeves and 5 dividers A to E in orange, blue, green, yellow and red, as a plain living-room product photo, 2400 x 1800, with the disclosure label "3D render · Design made with AI assistance". The `-clean.png` files are the same renders without the label. |
 
-All `straight` flags are shown printed in two colours: the raised letter on
+All `side` tabs are shown printed in two colours: the raised letter on
 top of the tab is a separate part (galaxy black, or orange on the galaxy-black
 divider), as after a filament change at the top of the plate. LP sleeves are
 1 to 4 LPs thick (about 3 to 10.5 mm), stand a little uneven, and each one
@@ -116,13 +116,13 @@ gets its own shade and sometimes a thin plain print line on the spine.
 ## Printables covers
 
 ```sh
-python images/scenes/render.py --only printables-cover printables-cover-straight --samples 512 --size 2400 1800
+python images/scenes/render.py --only printables-cover printables-cover-side-tab --samples 512 --size 2400 1800
 ```
 
 That renders `images/printables-cover-clean.png` and
-`images/printables-cover-straight-clean.png`, then `add_label.py` (Pillow)
-writes the labelled `printables-cover.png` and `printables-cover-straight.png`.
-The main cover (`printables-cover-straight.png`) also gets the project title
+`images/printables-cover-side-tab-clean.png`, then `add_label.py` (Pillow)
+writes the labelled `printables-cover.png` and `printables-cover-side-tab.png`.
+The main cover (`printables-cover-side-tab.png`) also gets the project title
 and a subtitle (`COVER_TITLES` in render.py, `--title` / `--subtitle` in
 add_label.py): white text on a soft fade from the top edge.
 Keep the flags and the label inside the centre square (x 300 to 2100 at

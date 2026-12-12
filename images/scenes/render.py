@@ -7,9 +7,9 @@ the OpenImageDenoise denoiser).
 
     python images/scenes/render.py                       # all 13 pictures
     python images/scenes/render.py --samples 32 --size 800 600   # quick draft
-    python images/scenes/render.py --only standard-front-flag
+    python images/scenes/render.py --only standard-bent-tab
     python images/scenes/render.py --device CPU
-    python images/scenes/render.py --only printables-cover printables-cover-straight \
+    python images/scenes/render.py --only printables-cover printables-cover-side-tab \
         --samples 512 --size 2400 1800                  # Printables covers
 
 The covers are written as images/<name>-clean.png; add_label.py then adds
@@ -38,8 +38,8 @@ PARTS = ["orange", "orange_dark", "black", "black_dark", "blue", "green",
          *[f"rec{i}" for i in range(6)], *[f"drec{i}" for i in range(6)], "white", "brass", "steel", "dark"]
 
 # Flag centres in mm, from kallax_vinyl_divider.scad:
-#   fx = plate_depth + flag_reach            (front face)
-#   sx = plate_depth + straight_reach / 2    (straight tab)
+#   fx = plate_depth + flag_reach            (face of the bent tab)
+#   sx = plate_depth + side_reach / 2        (side tab)
 #   fy = plate_height - 10 - 40 / 2          (flag middle, height)
 CENTRES = {
     "standard": dict(fx=195, sx=197.5, fy=170),
@@ -53,29 +53,29 @@ def shots(preset):
     # name, flag_style, scene, blender camera arguments
     out = [
         # seen from the flag side, so the standing face and its letter show
-        ("print-bed", "front", "bed", ["--dir", "0.9", "-0.6", "0.8"]),
+        ("print-bed", "bent", "bed", ["--dir", "0.9", "-0.6", "0.8"]),
         # look-at a little low: the print head block goes up, out of the way
-        ("printing-2colour", "straight", "printing",
+        ("printing-2colour", "side", "printing",
          ["--dir", "0.7", "-1", "0.4", "--center", sx, fy, 3, "--dist", 135, "--lens", 60]),
-        ("front-flag", "front", "standing",
+        ("bent-tab", "bent", "standing",
          ["--dir", "1", "-0.8", "0.7", "--center", fx - 5, -15, fy + 5, "--dist", 240, "--lens", 50]),
-        ("straight-flag", "straight", "standing",
+        ("side-tab", "side", "standing",
          ["--dir", "0.85", "-0.9", "0.55", "--center", sx - 5, -1, fy + 5, "--dist", 240, "--lens", 50]),
         # front frame of the cube complete, a little cropped at the back so the
         # flags are bigger
-        ("in-kallax-front", "front", "shelf",
+        ("in-kallax-bent-tab", "bent", "shelf",
          ["--dir", "1", "-0.45", "0.32", "--center", 330, 170, 160, "--dist", 880, "--lens", 50]),
-        # more from the side: the straight tabs carry the letter on their side
-        ("in-kallax-straight", "straight", "shelf",
+        # more from the side: the side tabs carry the letter on their side
+        ("in-kallax-side-tab", "side", "shelf",
          ["--dir", "1", "-0.9", "0.28", "--center", 350, 170, 155, "--dist", 900, "--lens", 50]),
     ]
     if preset == "standard":
-        # Macro of the finished front flag with 0.2 mm layer lines. The flag is
+        # Macro of the finished bent tab with 0.2 mm layer lines. The flag is
         # the same in both sizes, so one picture is enough. Frame is about
         # 65 mm wide: about 5 pixels per layer at 1600 px, so the lines
         # resolve without moire. The face was printed standing, so its layers
         # stack along world y when the divider stands.
-        out.append(("front-flag-macro", "front", "standing",
+        out.append(("bent-tab-macro", "bent", "standing",
                      ["--dir", "1", "-0.5", "0.3", "--center", fx + 3, -15, fy,
                       "--dist", 90, "--lens", 50, "--layers", "y", "--dof", 8]))
     return out
@@ -83,7 +83,7 @@ def shots(preset):
 
 # Title on the main cover (add_label.py --title / --subtitle)
 COVER_TITLES = {
-    "printables-cover-straight": ("Where's My Bowie?",
+    "printables-cover-side-tab": ("Where's My Bowie?",
                                   "A\u2013Z record dividers for IKEA KALLAX"),
 }
 
@@ -92,15 +92,15 @@ def covers():
     """Printables cover pictures: (name, preset, flag_style, scene, camera)."""
     c = CENTRES["standard"]
     # Dividers stand at y = 56, 107, 158, 209, 260 mm (see the "cover" scene);
-    # a front flag face reaches 30 mm to -y from its divider.
+    # the face of a bent tab reaches 30 mm to -y from its divider.
     return [
         # three-quarter view from slightly left and above, flag faces head-on
-        ("printables-cover", "standard", "front", "cover",
+        ("printables-cover", "standard", "bent", "cover",
          ["--dir", "1", "-0.45", "0.25", "--center", c["fx"] + 195, 140, c["fy"] + 5,
           "--dist", 700, "--lens", 70, "--room"]),
         # about 45 degrees from the left: the letters on the tab sides face it.
         # The main Printables cover: close, so the flags carry the thumbnail.
-        ("printables-cover-straight", "standard", "straight", "cover",
+        ("printables-cover-side-tab", "standard", "side", "cover",
          ["--dir", "1", "-0.9", "0.28", "--center", c["sx"] + 185, 160, c["fy"] + 8,
           "--dist", 560, "--lens", 70, "--room", "--exposure", "-0.8"]),
     ]
@@ -125,7 +125,7 @@ def main():
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--size", nargs=2, type=int, default=[1600, 1200])
     ap.add_argument("--device", choices=["auto", "GPU", "CPU"], default="auto")
-    ap.add_argument("--only", nargs="*", help="picture names, e.g. standard-front-flag")
+    ap.add_argument("--only", nargs="*", help="picture names, e.g. standard-bent-tab")
     ap.add_argument("--keep-build", action="store_true", help="keep the STL files")
     a = ap.parse_args()
 

@@ -6,7 +6,7 @@ These are 3D-printable letter dividers that stand between your LP records.
 Each divider has a **flag** that sticks out past the record spines at the
 front, so you can find "A", "B", "C" and so on at a glance.
 
-![Two dividers in a KALLAX cube, front flags](images/standard-in-kallax-front.png)
+![Two dividers in a KALLAX cube, bent tabs](images/standard-in-kallax-bent-tab.png)
 
 > [!WARNING]
 > **AI-generated code. Use at your own risk.**
@@ -30,25 +30,25 @@ The pictures in this README are computer renders made with
 [OpenSCAD](https://openscad.org/) and [Blender](https://www.blender.org/), not
 photos of real prints.
 
-## Two flag styles
+## Two tab styles
 
-| | `front` flag | `straight` flag |
+| | `bent` tab | `side` tab (default) |
 |---|---|---|
-| Picture | ![front flag](images/standard-front-flag.png) | ![straight flag](images/standard-straight-flag.png) |
-| Shape | L-shaped: a small face looks straight at you | Flat tab that sticks straight out of the front edge |
-| Reading the letter | Straight from the front | From the side, as you flip through the records |
+| Picture | ![bent tab](images/standard-bent-tab.png) | ![side tab](images/standard-side-tab.png) |
+| Shape | L-shaped: a small face looks right at you | Flat tab that sticks out of the front edge, in line with the divider |
+| Reading the letter | Head-on from the front | From the side, as you flip through the records |
 | Covers record spines? | Yes: the 30 mm face sits in front of the spines of the records next to it | No |
 | Two colours | Only with multi-colour painting in the slicer | Easy: one filament change at a set layer (see below) |
 | Strength | Weak point at the 90° joint, reinforced with a 45° gusset (see the [review](#printability-and-strength-review)) | As strong as the plate itself |
 
 Not sure? Print one of each. If covering a few spines bothers you, the
-`straight` flag is the better choice.
+`side` tab is the better choice.
 
-![Two dividers in a KALLAX cube, straight flags](images/standard-in-kallax-straight.png)
+![Two dividers in a KALLAX cube, side tabs](images/standard-in-kallax-side-tab.png)
 
 ## Two sizes
 
-| Preset | Plate (deep x high) | On the bed, `front` / `straight` | For printers like |
+| Preset | Plate (deep x high) | On the bed, `bent` / `side` | For printers like |
 |---|---|---|---|
 | `standard` (default) | 180 x 200 mm | 199 x 200 / 215 x 200 mm | Any 220 mm bed or bigger: Creality Ender-3 V3, Prusa MK4/MK4S (250 x 210), Prusa Core One, Bambu Lab A1, P1S, X1C (256 x 256) |
 | `large_350` | 300 x 314 mm (LP sleeve size) | 319 x 314 / 335 x 314 mm | 350 x 350 mm beds: Creality K2 Plus, Sovol SV08, Voron 2.4 350 |
@@ -62,13 +62,13 @@ almost as deep, so the flag sits near the top of the records.
 |---|---|
 | ![standard on the bed](images/standard-print-bed.png) | ![large on the bed](images/large_350-print-bed.png) |
 
-| `large_350` in a KALLAX, front flags | `large_350` in a KALLAX, straight flags |
+| `large_350` in a KALLAX, bent tabs | `large_350` in a KALLAX, side tabs |
 |---|---|
-| ![large, front flags](images/large_350-in-kallax-front.png) | ![large, straight flags](images/large_350-in-kallax-straight.png) |
+| ![large, bent tabs](images/large_350-in-kallax-bent-tab.png) | ![large, side tabs](images/large_350-in-kallax-side-tab.png) |
 
-| `large_350` front flag | `large_350` straight flag |
+| `large_350` bent tab | `large_350` side tab |
 |---|---|
-| ![large front flag](images/large_350-front-flag.png) | ![large straight flag](images/large_350-straight-flag.png) |
+| ![large bent tab](images/large_350-bent-tab.png) | ![large side tab](images/large_350-side-tab.png) |
 
 Your printer is smaller, for example a Prusa MINI (180 x 180 mm)? Choose
 `size_preset = "custom"` and set `custom_plate_depth` and `custom_plate_height`
@@ -79,7 +79,7 @@ Your printer is smaller, for example a Prusa MINI (180 x 180 mm)? Choose
 | Path | What it is |
 |---|---|
 | [`kallax_vinyl_divider.scad`](kallax_vinyl_divider.scad) | The model. Open it in OpenSCAD and use the Customizer. |
-| [`3mf/`](3mf) | Ready-to-slice 3MF files: `3mf/<size>/<flag style>/kallax_vinyl_divider_<letter>.3mf`, for A to Z and 0-9 |
+| [`3mf/`](3mf) | Ready-to-slice 3MF files: `3mf/<set>/kallax-divider_<set>_<letter>.3mf`, where `<set>` is `standard-220mm-bed_side-tab`, `standard-220mm-bed_bent-tab`, `large-350mm-bed_side-tab` or `large-350mm-bed_bent-tab`, for A to Z and 0-9. Every file name is unique, so they can also go into one flat folder. |
 | [`export_3mf.sh`](export_3mf.sh) | Makes all 3MF files again (after you change settings) |
 | [`images/scenes/`](images/scenes) | Scene file and scripts that render the README pictures (OpenSCAD + Blender), and [HANDOVER.md](images/scenes/HANDOVER.md) for rendering on your own GPU |
 | [`LICENSE`](LICENSE) | CC BY-NC-SA 4.0 |
@@ -89,14 +89,14 @@ Your printer is smaller, for example a Prusa MINI (180 x 180 mm)? Choose
 1. Install [OpenSCAD](https://openscad.org/) (2021.01 or newer).
 2. Open `kallax_vinyl_divider.scad`.
 3. Open the Customizer (Window > Customizer). Choose the letter, the size preset
-   and the flag style.
+   and the tab style.
 4. Press F6 to render, then File > Export > Export as 3MF.
 
 From the command line:
 
 ```sh
 # one divider
-openscad -D 'letter="Q"' -D 'flag_style="straight"' -o Q.3mf kallax_vinyl_divider.scad
+openscad -D 'letter="Q"' -D 'flag_style="bent"' -o Q.3mf kallax_vinyl_divider.scad
 
 # a full set for a 350 mm bed
 for L in A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0-9; do
@@ -115,12 +115,12 @@ Useful settings:
 | `max_squeeze` | 0.78 | How far a wide label may be narrowed before it is made smaller (1 = never narrow) |
 | `font` | Liberation Sans Bold | Any font installed on your computer |
 | `size_preset` | `standard` | `standard`, `large_350` or `custom` |
-| `flag_style` | `front` | `front` or `straight` |
+| `flag_style` | `side` | `side` or `bent` |
 | `plate_thickness` | 2.0 mm | Use 2.4 mm for `large_350` if the plate feels too floppy |
-| `flag_face_thickness` | 3.0 mm | `front` only. Make it 4 mm for a tougher flag. |
-| `flag_gusset` | 10 mm | `front` only: the 45° support behind the flag face |
-| `straight_reach` | 35 mm | `straight` only: how far the tab sticks out |
-| `letter_both_sides` | yes | `straight` only: also engrave the letter, mirrored, on the bed side |
+| `flag_face_thickness` | 3.0 mm | `bent` only. Make it 4 mm for a tougher tab. |
+| `flag_gusset` | 10 mm | `bent` only: the 45° support behind the face |
+| `side_reach` | 35 mm | `side` only: how far the tab sticks out |
+| `letter_both_sides` | yes | `side` only: also engrave the letter, mirrored, on the bed side |
 | `edge_chamfer` | 0.4 mm | 45° chamfer on the bottom and top edges of the plate (0 = off) |
 | `lightening_window` | yes | Cut a window out of the plate to save filament and print time |
 | `engrave_plate` | yes | Also engrave the letter in the plate near the flag |
@@ -128,22 +128,22 @@ Useful settings:
 ## Print settings
 
 Both styles print **without supports**. Lay the 3MF flat on the bed as it is
-exported: the plate is flat on the bed and the `front` flag face stands up at
+exported: the plate is flat on the bed and the face of the `bent` tab stands up at
 the front edge.
 
 | Setting | Recommendation | Why |
 |---|---|---|
-| Material | **PETG** for the `front` flag, PLA or PETG for `straight` | PETG bends before it breaks, so the flag face survives knocks. PLA is stiffer, but brittle across layer lines. |
+| Material | **PETG** for the `bent` tab, PLA or PETG for the `side` tab | PETG bends before it breaks, so the bent tab survives knocks. PLA is stiffer, but brittle across layer lines. |
 | Nozzle | 0.4 mm | |
 | Layer height | 0.2 mm | The two-colour trick below assumes 0.2 mm layers |
 | First layer | 0.2 mm, slow | The plate is large and thin: a good first layer is most of the job |
-| Walls / perimeters | 3 (front flag face: let it be solid) | At 2–3 mm thick, the plate and flag are almost all walls and top/bottom layers anyway |
+| Walls / perimeters | 3 (face of the bent tab: let it be solid) | At 2–3 mm thick, the plate and flag are almost all walls and top/bottom layers anyway |
 | Top / bottom layers | 4 / 4 | Makes the 2 mm plate fully solid |
 | Infill | 15–20 %, any pattern | Barely used, the parts are too thin |
 | Brim | Not needed for PLA/PETG. For `large_350`, or ABS/ASA, add a 5 mm brim or mouse ears at the corners against warping. | |
 | Bed | Smooth or textured PEI, clean. Glue stick for PETG on smooth PEI. | |
 | Seam | Rear or aligned | Keeps the seam away from the flag face |
-| Ironing | Optional, top surfaces only | Gives a nicer plate and a crisp `straight` letter |
+| Ironing | Optional, top surfaces only | Gives a nicer plate and a crisp letter on the `side` tab |
 | Supports | Off | Nothing in the model needs them |
 
 Filament per divider, from the model's volume (solid, default settings):
@@ -152,11 +152,11 @@ set of 27 is therefore roughly 1.7 kg (`standard`) or 2.8 kg (`large_350`).
 Your slicer will show a bit less, because of the infill. Print time depends a
 lot on the printer, so check your slicer.
 
-### Two colours with a filament change (`straight` flag)
+### Two colours with a filament change (`side` tab)
 
-![Straight flag printing in two colours](images/standard-printing-2colour.png)
+![Side tab printing in two colours](images/standard-printing-2colour.png)
 
-On the `straight` flag the raised letter starts exactly at the top of the plate
+On the `side` tab the raised letter starts exactly at the top of the plate
 (`plate_thickness`, 2.0 mm by default), and nothing else is above that height.
 So one filament change gives you a letter in a second colour:
 
@@ -174,8 +174,8 @@ So one filament change gives you a letter in a second colour:
 
 If you change `plate_thickness`, the layer to change at moves with it.
 
-The `front` flag has its letter on a standing face, so a layer change would
-colour the whole top of the face. For a two-colour `front` flag, use colour
+The `bent` tab has its letter on a standing face, so a layer change would
+colour the whole top of the face. For a two-colour `bent` tab, use colour
 painting in your slicer (Bambu Studio / OrcaSlicer / PrusaSlicer MMU painting)
 on the letter.
 
@@ -183,7 +183,7 @@ on the letter.
 
 This is a design review of the model, not a test of real prints.
 
-### `front` flag
+### `bent` tab
 
 - **The 90° joint is the weak point.** The flag face is printed standing up,
   so its layer lines run across the root where it meets the flat arm. A
@@ -207,7 +207,7 @@ This is a design review of the model, not a test of real prints.
 - **Layer lines:** the flag face is printed standing up, so its 0.2 mm
   layers run across the face, and across the letter, as vertical lines:
 
-  ![Macro of the front flag with layer lines](images/standard-front-flag-macro.png)
+  ![Macro of the bent tab with layer lines](images/standard-bent-tab-macro.png)
 
 - **Overhangs:** the raised letter sticks 1 mm out of a standing wall. That
   is a tiny overhang that every printer handles. The rounded top corners of the
@@ -216,7 +216,7 @@ This is a design review of the model, not a test of real prints.
   next to it (about 30 mm). That is the price of being able to read it
   head-on.
 
-### `straight` flag
+### `side` tab
 
 - Everything is in the plane of the plate and printed flat, so the tab is
   **as strong as the plate**. Layer lines play no part in how it bends.
@@ -240,7 +240,7 @@ This is a design review of the model, not a test of real prints.
   bottom and top edges all around the plate and the window have a 0.4 mm
   45° chamfer (`edge_chamfer`). That hides "elephant's foot" from the first
   layer and makes the divider slide more easily between sleeves. The gusset
-  behind the `front` flag is a 45° chamfer as well, not a curved fillet: it
+  behind the `bent` tab is a 45° chamfer as well, not a curved fillet: it
   has more material, so it's stiffer, and it prints cleanly.
 - PLA softens at around 55–60 °C. Keep a PLA shelf out of strong direct
   sunlight. PETG handles a bit more heat.
