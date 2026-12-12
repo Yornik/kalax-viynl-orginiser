@@ -24,11 +24,16 @@ module bed_plate() {
 
 // ---- LP sleeves -----------------------------------------------------------
 // Real record shelves are not uniform: most sleeves hold 1 LP (spine about
-// 3 mm), some are 2-LP gatefolds (about 5.5 mm), a few hold 3 LPs, and the
-// odd 4-LP set is a thick box. They stand a little in or out, vary slightly
-// in height, and the spine is a soft fold, not a sharp edge. All "random"
-// values come from rands() with fixed seeds, so every render is the same.
-rec_colours = 6;  // material groups prefix0 .. prefix5
+// 3 mm), some are 2-LP gatefolds (about 5.5 mm), a few hold 3 or 4 LPs,
+// some are very thin (2 mm: a single in a paper sleeve), and the odd one is
+// a thick box set (18-30 mm). They stand 0-5 mm in from the front, and the
+// spine has a 0.5 mm bevel so its edges catch a thin highlight. The small
+// lean (a turn around the vertical axis) and the spine text are added in
+// render_blender.py: turned sleeves overlap at the back, and OpenSCAD would
+// merge overlapping sleeves of one colour into one object.
+// All "random" values come from rands() with fixed seeds, so every render
+// is the same.
+rec_colours = 7;  // material groups prefix0 .. prefix6; prefix6 = saturated
 
 function cumsum(v, i = 0, acc = 0) =
     i == len(v) ? [acc] : concat([acc], cumsum(v, i + 1, acc + v[i]));
@@ -36,30 +41,45 @@ function cumsum(v, i = 0, acc = 0) =
 // number of discs from a random value in [0, 1)
 function discs(r) = r < 0.65 ? 1 : r < 0.90 ? 2 : r < 0.97 ? 3 : 4;
 
-module sleeve(t, h, b = 0.8) {
-    // 314 mm deep (x), t thick (y), h high (z); bevelled spine at the front
+module sleeve(t, h, b = 0.5) {
+    // 314 mm deep (x), t thick (y), h high (z); 45 degree bevel of b on the
+    // spine edges (front, +x) and along the top of the spine
     hull() {
-        cube([314 - b, t, h]);
-        translate([0, b * 0.6, 0]) cube([314, max(0.1, t - 1.2 * b), h - b * 0.5]);
+        cube([314 - b, t, h - b]);
+        translate([0, b, 0]) cube([314, max(0.1, t - 2 * b), h - b]);
+        translate([0, b, 0]) cube([314 - b, max(0.1, t - 2 * b), h]);
     }
 }
 
 module records(n, first = 0, prefix = "rec") {
     // fills a row n * 3.2 mm wide (the old fixed pitch, so the dividers keep
-    // their places) with sleeves of 1 to 4 LPs and small gaps
+    // their places) with sleeves and small gaps
     width = n * 3.2;
     seed = 7 + first * 131;
-    r = rands(0, 1, 40, seed);
-    t = [for (i = [0 : 39]) 0.6 + 2.45 * discs(r[i])
-                            + rands(-0.3, 0.3, 1, seed + 1000 + i)[0]];
+    kind = rands(0, 1, 60, seed);
+    r = rands(0, 1, 60, seed + 5);
+    jit = rands(-0.3, 0.3, 60, seed + 1000);
+    // a box set never takes more than 45 % of a row
+    t0 = [for (i = [0 : 59])
+          kind[i] < 0.07  ? 2.0 :
+          kind[i] > 0.965 ? min(18 + 12 * r[i], max(4, width * 0.45)) :
+          0.6 + 2.45 * discs(r[i]) + jit[i]];
+    c0 = cumsum(t0);
+    k = max([for (i = [1 : 60]) if (c0[i] <= width - 0.3 * i) i]);
+    // a big leftover becomes one more sleeve (a box set or a gatefold)
+    rest = width - c0[k] - 0.3 * (k + 1);
+    t = rest >= 2 ? concat([for (i = [0 : k - 1]) t0[i]], [rest])
+                  : [for (i = [0 : k - 1]) t0[i]];
+    m = len(t);
     c = cumsum(t);
-    k = max([for (i = [1 : 40]) if (c[i] <= width - 0.2 * i) i]);
-    gap = (width - c[k]) / k;
-    dx = rands(-4, 3, k, seed + 2);     // stands a little in or out
-    dh = rands(-3, 0.5, k, seed + 3);   // small height differences
-    col = rands(0, rec_colours, k, seed + 4);
-    for (i = [0 : k - 1])
-        if (show(str(prefix, floor(col[i]) % rec_colours)))
+    gap = (width - c[m]) / m;
+    dx = rands(-5, 0, m, seed + 2);     // 0-5 mm in from the front
+    dh = rands(-3, 0.5, m, seed + 3);   // small height differences
+    sat = rands(0, 1, m, seed + 6);     // about 1 in 6: a saturated spine
+    col = rands(0, rec_colours - 1, m, seed + 4);
+    for (i = [0 : m - 1])
+        if (show(str(prefix, sat[i] < 1 / 6 ? rec_colours - 1
+                                            : floor(col[i]) % (rec_colours - 1))))
             translate([dx[i], c[i] + i * gap + gap / 2, 0])
                 sleeve(t[i], 314 + dh[i]);
 }
