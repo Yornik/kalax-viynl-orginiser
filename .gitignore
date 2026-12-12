@@ -1,1 +1,3 @@
 images/scenes/build/
+# release zips are built for Printables, not stored in git
+*.zip
