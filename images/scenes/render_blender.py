@@ -35,11 +35,18 @@ ap.add_argument("--layers", choices=["x", "y", "z"],
                      "2 pixels per layer the lines turn into moire.")
 ap.add_argument("--layer-height", type=float, default=0.2, help="mm")
 ap.add_argument("--dof", type=float, help="depth of field: f-stop (e.g. 4), focus on --center")
+ap.add_argument("--room", action="store_true",
+                help="plain living-room look: off-white wall behind the scene, matte "
+                     "floor, neutral light, one big soft window light from the upper "
+                     "left, a weak fill and no rim light (for the Printables cover)")
+ap.add_argument("--window", nargs=4, type=float, default=[0.35, -1.5, 0.9, 0.8],
+                help="--room only: window light offset x y z and size (x scene size)")
 ap.add_argument("stls", nargs="+")
 a = ap.parse_args(argv)
 
 # Parts that are 3D-printed get the PLA material below.
-PLA = {"orange", "orange_dark", "black", "black_dark"}
+PLA = {"orange", "orange_dark", "black", "black_dark",
+       "blue", "green", "yellow", "red"}
 # Galaxy-black PLA: black with small glittering flakes.
 GALAXY = {"black", "black_dark"}
 
@@ -50,11 +57,20 @@ MATERIALS = {
     "orange_dark": ((0.70, 0.10, 0.006), 0.50, 0.0),
     "black": ((0.012, 0.012, 0.014), 0.45, 0.0),
     "black_dark": ((0.008, 0.008, 0.009), 0.50, 0.0),
+    # more divider colours for the cover: like plain PLA, not neon
+    "blue": ((0.02, 0.17, 0.72), 0.45, 0.0),
+    "green": ((0.10, 0.55, 0.15), 0.45, 0.0),
+    "yellow": ((0.95, 0.70, 0.05), 0.45, 0.0),
+    "red": ((0.80, 0.08, 0.06), 0.45, 0.0),
     "bed": ((0.02, 0.02, 0.025), 0.4, 0.0),
     # LP sleeves: muted mid tones, so both orange and black flags stand out
     "rec0": ((0.30, 0.29, 0.26), 0.6, 0.0),
     "rec1": ((0.24, 0.26, 0.28), 0.6, 0.0),
     "rec2": ((0.28, 0.24, 0.22), 0.6, 0.0),
+    # dark, muted sleeves for the cover, so the coloured flags pop
+    "drec0": ((0.045, 0.045, 0.048), 0.6, 0.0),
+    "drec1": ((0.07, 0.065, 0.06), 0.6, 0.0),
+    "drec2": ((0.05, 0.055, 0.065), 0.6, 0.0),
     "white": ((0.85, 0.85, 0.83), 0.55, 0.0),
     "brass": ((0.80, 0.60, 0.20), 0.25, 1.0),
     "steel": ((0.60, 0.60, 0.62), 0.30, 1.0),
@@ -215,6 +231,22 @@ fb.inputs["Base Color"].default_value = (0.62, 0.60, 0.57, 1)
 fb.inputs["Roughness"].default_value = 0.8
 floor.data.materials.append(fm)
 
+if a.room:
+    # plain matte floor and an off-white wall just behind the scene
+    fb.inputs["Base Color"].default_value = (0.42, 0.40, 0.37, 1)
+    fb.inputs["Roughness"].default_value = 0.9
+    set_input(fb, ["Specular IOR Level", "Specular"], 0.2)
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(lo.x - 0.03, 0, lo.z + 10),
+                                     rotation=(0, math.pi / 2, 0))
+    wall = bpy.context.object
+    wm = bpy.data.materials.new("wall")
+    wm.use_nodes = True
+    wb = wm.node_tree.nodes["Principled BSDF"]
+    wb.inputs["Base Color"].default_value = (0.72, 0.71, 0.68, 1)
+    wb.inputs["Roughness"].default_value = 0.95
+    set_input(wb, ["Specular IOR Level", "Specular"], 0.1)
+    wall.data.materials.append(wm)
+
 # --- world: soft grey studio ------------------------------------------------
 world = bpy.data.worlds.new("studio")
 scene.world = world
@@ -222,6 +254,9 @@ world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
 bg.inputs["Color"].default_value = (0.80, 0.82, 0.86, 1)
 bg.inputs["Strength"].default_value = 0.15
+if a.room:
+    bg.inputs["Color"].default_value = (0.85, 0.85, 0.85, 1)  # neutral, no tint
+    bg.inputs["Strength"].default_value = 0.25
 
 # --- lights: key (soft shadows), fill, rim ---------------------------------
 center = Vector(a.center) * 0.001 if a.center else (lo + hi) / 2
@@ -237,9 +272,16 @@ def area_light(name, offset, power, sz):
     lo_.rotation_euler = (center - lo_.location).to_track_quat("-Z", "Y").to_euler()
 
 
-area_light("key", (1.2, -0.8, 1.6), 18, 0.5)
-area_light("fill", (-0.6, -1.4, 0.6), 2.5, 1.2)
-area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5)
+if a.room:
+    # a soft "window" at the upper left, low enough to rake across the
+    # raised letters so they read in a thumbnail; a weak fill from the
+    # camera side; no rim light (no halos)
+    area_light("window", a.window[:3], 16, a.window[3])
+    area_light("fill", (1.4, 0.6, 0.4), 2.0, 1.5)
+else:
+    area_light("key", (1.2, -0.8, 1.6), 18, 0.5)
+    area_light("fill", (-0.6, -1.4, 0.6), 2.5, 1.2)
+    area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5)
 
 # --- camera -----------------------------------------------------------------
 cam_d = bpy.data.cameras.new("cam")

@@ -88,6 +88,8 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 
 | `standard-front-flag-macro.png` | Macro of the finished `front` flag (about 65 mm wide), with 0.2 mm layer lines running vertically across the face and the letter, and shallow depth of field |
 
+| `printables-cover.png` / `printables-cover-straight.png` | Printables cover (and an alternative): one KALLAX cube with dark LP sleeves and 5 dividers A to E in orange, blue, green, yellow and red, as a plain living-room product photo, 2400 x 1800, with the disclosure label "3D render · Design made with AI assistance". The `-clean.png` files are the same renders without the label. |
+
 `*` is `standard` and `large_350`. With the macro (`standard` only: the flag is the same in both sizes), that makes 13 pictures in all.
 
 ## Settings worth knowing (render_blender.py)
@@ -102,4 +104,17 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 | Colours | `MATERIALS` | Made to look like Prusament "Prusa Orange" and "Galaxy Black" (black with glitter flakes, `add_flakes()`) |
 | `--layers x/y/z` | macro only | 0.2 mm layer-line bump along that world axis. Only for close-ups: below about 2 pixels per layer, the lines turn into moiré. |
 | `--dof F` | macro only | Depth of field at f-stop F, focused on `--center` |
+| `--room` | cover only | Off-white wall, matte floor, neutral light, a soft window light from the upper left (`--window`), no rim light |
 | Lights | key 18, fill 2.5, rim 10 | Power scales with scene size, see `area_light()` |
+
+## Printables covers
+
+```sh
+python images/scenes/render.py --only printables-cover printables-cover-straight --samples 512 --size 2400 1800
+```
+
+That renders `images/printables-cover-clean.png` and
+`images/printables-cover-straight-clean.png`, then `add_label.py` (Pillow)
+writes the labelled `printables-cover.png` and `printables-cover-straight.png`.
+Keep the flags and the label inside the centre square (x 300 to 2100 at
+2400 px): Printables may crop to square or 5:4.

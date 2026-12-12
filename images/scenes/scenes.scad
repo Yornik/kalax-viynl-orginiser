@@ -22,11 +22,25 @@ module bed_plate() {
             cube([bed[0], bed[1], 1.5]);
 }
 
-module records(n, first = 0) {
+module records(n, first = 0, prefix = "rec") {
     // LP sleeves: about 314 mm square and 3 mm thick each
     for (i = [0 : n - 1])
-        if (show(str("rec", (first + i) % 3)))
+        if (show(str(prefix, (first + i) % 3)))
             translate([0, i * 3.2, 0]) cube([314, 3, 314]);
+}
+
+// one IKEA KALLAX style cube: about 335 x 335 inside, 390 deep, 15 mm boards
+kx_w = 335; kx_d = 390; kx_t = 15;
+
+module kallax_cube() {
+    w = kx_w; d = kx_d; t = kx_t;
+    if (show("white")) {
+        translate([0, -t, -t]) cube([d, w + 2 * t, t]);   // bottom
+        translate([0, -t, w]) cube([d, w + 2 * t, t]);    // top
+        translate([0, -t, 0]) cube([d, t, w]);            // left
+        translate([0, w, 0]) cube([d, t, w]);             // right
+        translate([-3, -t, -t]) cube([3, w + 2 * t, w + 2 * t]); // back
+    }
 }
 
 if (scene == "bed") {
@@ -68,15 +82,8 @@ if (scene == "standing") {
 }
 
 if (scene == "shelf") {
-    // one IKEA KALLAX style cube: about 335 x 335 inside, 390 deep, 15 mm boards
-    w = 335; d = 390; t = 15;
-    if (show("white")) {
-        translate([0, -t, -t]) cube([d, w + 2 * t, t]);   // bottom
-        translate([0, -t, w]) cube([d, w + 2 * t, t]);    // top
-        translate([0, -t, 0]) cube([d, t, w]);            // left
-        translate([0, w, 0]) cube([d, t, w]);             // right
-        translate([-3, -t, -t]) cube([3, w + 2 * t, w + 2 * t]); // back
-    }
+    d = kx_d;
+    kallax_cube();
     off = d - 314 - 20;          // sleeves 20 mm back from the front edge
     dx = off + 314 - plate_depth; // divider front lines up with the sleeves
     translate([off, 5, 0]) records(30, 0);
@@ -84,4 +91,25 @@ if (scene == "shelf") {
     translate([off, 5 + 30 * 3.2 + 3, 0]) records(25, 1);
     translate([dx, 5 + 55 * 3.2 + 5.2, 0]) if (show("black")) rotate([90, 0, 0]) divider("B");
     translate([off, 5 + 55 * 3.2 + 6, 0]) records(40, 2);
+}
+
+if (scene == "cover") {
+    // Printables cover: the cube with 6 groups of dark sleeves and 5 dividers
+    // A to E in between, each divider its own colour (its own part). The
+    // "front" flag face reaches 30 mm sideways (flag_width), so the groups
+    // are wider than that and no flag hides another.
+    d = kx_d;
+    kallax_cube();
+    n = 15;                       // sleeves per group
+    pitch = n * 3.2 + 3;          // group + one divider slot
+    off = d - 314 - 20;           // sleeves 20 mm back from the front edge
+    dx = off + 314 - plate_depth; // divider front lines up with the sleeves
+    y0 = 6;
+    colours = ["orange", "blue", "green", "yellow", "red"];
+    letters = ["A", "B", "C", "D", "E"];
+    for (g = [0 : 5])
+        translate([off, y0 + g * pitch, 0]) records(n, g, "drec");
+    for (i = [0 : 4])
+        translate([dx, y0 + i * pitch + n * 3.2 + 2.2, 0])
+            if (show(colours[i])) rotate([90, 0, 0]) divider(letters[i]);
 }

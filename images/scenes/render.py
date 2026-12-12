@@ -9,6 +9,11 @@ the OpenImageDenoise denoiser).
     python images/scenes/render.py --samples 32 --size 800 600   # quick draft
     python images/scenes/render.py --only standard-front-flag
     python images/scenes/render.py --device CPU
+    python images/scenes/render.py --only printables-cover printables-cover-straight \
+        --samples 512 --size 2400 1800                  # Printables covers
+
+The covers are written as images/<name>-clean.png; add_label.py then adds
+the disclosure label and writes images/<name>.png.
 
 OpenSCAD and Blender are looked up on PATH and in the usual install folders.
 Point at them with the OPENSCAD and BLENDER environment variables if needed.
@@ -28,8 +33,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.dirname(HERE)  # images/
 BUILD = os.path.join(HERE, "build")
 
-PARTS = ["orange", "orange_dark", "black", "black_dark", "bed", "rec0", "rec1",
-         "rec2", "white", "brass", "steel", "dark"]
+PARTS = ["orange", "orange_dark", "black", "black_dark", "blue", "green",
+         "yellow", "red", "bed", "rec0", "rec1", "rec2", "drec0", "drec1",
+         "drec2", "white", "brass", "steel", "dark"]
 
 # Flag centres in mm, from kallax_vinyl_divider.scad:
 #   fx = plate_depth + flag_reach            (front face)
@@ -75,6 +81,23 @@ def shots(preset):
     return out
 
 
+def covers():
+    """Printables cover pictures: (name, preset, flag_style, scene, camera)."""
+    c = CENTRES["standard"]
+    # Dividers stand at y = 56, 107, 158, 209, 260 mm (see the "cover" scene);
+    # a front flag face reaches 30 mm to -y from its divider.
+    return [
+        # three-quarter view from slightly left and above, flag faces head-on
+        ("printables-cover", "standard", "front", "cover",
+         ["--dir", "1", "-0.45", "0.25", "--center", c["fx"] + 195, 140, c["fy"] + 5,
+          "--dist", 700, "--lens", 70, "--room"]),
+        # about 45 degrees from the left: the letters on the tab sides face it
+        ("printables-cover-straight", "standard", "straight", "cover",
+         ["--dir", "1", "-0.9", "0.28", "--center", c["sx"] + 190, 165, c["fy"] + 5,
+          "--dist", 680, "--lens", 70, "--room"]),
+    ]
+
+
 def find_tool(env, names, patterns):
     if os.environ.get(env):
         return os.environ[env]
@@ -115,8 +138,10 @@ def main():
 
     jobs = [(f"{preset}-{shot}", preset, style, scene, cam)
             for preset in ("standard", "large_350")
-            for shot, style, scene, cam in shots(preset)
-            if not a.only or f"{preset}-{shot}" in a.only]
+            for shot, style, scene, cam in shots(preset)]
+    jobs += covers()
+    jobs = [j for j in jobs if not a.only or j[0] in a.only]
+    is_cover = {name for name, *_ in covers()}
 
     # 1. OpenSCAD: one STL per picture and material. Each run uses one CPU
     #    core, so run them all in parallel.
@@ -151,13 +176,19 @@ def main():
         print(f"{name}: {len(stls[name])} parts, rendering ...", flush=True)
         cmd = [blender, "-b", "-P", os.path.join(HERE, "render_blender.py"), "--",
                "--samples", a.samples, "--size", *a.size, "--device", a.device,
-               "--out", os.path.join(OUT, f"{name}.png"), *cam, *stls[name]]
+               "--out", os.path.join(OUT, f"{name}-clean.png" if name in is_cover
+                                     else f"{name}.png"), *cam, *stls[name]]
         r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
         if r.returncode != 0 or "Saved:" not in r.stdout:
             print(r.stdout[-3000:], r.stderr[-3000:], sep="\n")
             sys.exit(f"Blender failed on {name}")
         dev = [l for l in r.stdout.splitlines() if l.startswith("render device")]
         print(f"  done in {time.time() - t0:.0f} s ({dev[0] if dev else 'device ?'})")
+        if name in is_cover:
+            # separate step: the disclosure label, drawn with Pillow
+            subprocess.run([sys.executable, os.path.join(HERE, "add_label.py"),
+                            os.path.join(OUT, f"{name}-clean.png"),
+                            os.path.join(OUT, f"{name}.png")], check=True)
 
     if not a.keep_build:
         shutil.rmtree(BUILD, ignore_errors=True)
