@@ -48,6 +48,9 @@ custom_plate_height = 200; // [100:5:330]
 plate_thickness = 2.0; // [1.2:0.2:4]
 // Corner radius of the plate (mm)
 corner_radius = 8; // [0:1:30]
+// 45 degree chamfer on the bottom and top edges of the plate and tab (mm, 0 = none).
+// Hides "elephant's foot" from the first layer, and is kinder to record sleeves.
+edge_chamfer = 0.4; // [0:0.1:1]
 // Cut a window out of the plate to save filament
 lightening_window = true;
 // Border kept around the window (mm)
@@ -159,9 +162,30 @@ module letter_2d(h, txt = letter) {
     text(txt, size = h, font = font, halign = "center", valign = "center");
 }
 
+// Extrudes a 2D shape to height h with a 45 degree chamfer of size c on the
+// bottom and top edges (inside edges, such as the window, get one as well).
+// The chamfer is built from 0.1 mm steps: finer than any print layer.
+module chamfered_slab(h, c) {
+    n = c > 0 ? ceil(c / 0.1) : 0;
+    cc = n > 0 ? min(c, h / 2 - 0.1) : 0;
+    if (n == 0 || cc <= 0) {
+        linear_extrude(h) children();
+    } else {
+        s = cc / n;
+        translate([0, 0, cc - eps]) linear_extrude(h - 2 * cc + 2 * eps) children();
+        for (i = [0 : n - 1]) {
+            inset = cc - (i + 0.5) * s;
+            translate([0, 0, i * s - (i > 0 ? eps : 0)])
+                linear_extrude(s + eps) offset(delta = -inset) children();
+            translate([0, 0, h - (i + 1) * s])
+                linear_extrude(s + (i > 0 ? eps : 0)) offset(delta = -inset) children();
+        }
+    }
+}
+
 module plate(txt = letter) {
     difference() {
-        linear_extrude(plate_thickness) plate_2d();
+        chamfered_slab(plate_thickness, edge_chamfer) plate_2d();
         if (flag_style == "straight" && letter_both_sides)
             // bed side of the tab, mirrored so it reads right from that side
             translate([0, 0, -eps])

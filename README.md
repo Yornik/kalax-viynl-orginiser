@@ -120,6 +120,7 @@ Useful settings:
 | `flag_gusset` | 10 mm | `front` only: the 45° support behind the flag face |
 | `straight_reach` | 35 mm | `straight` only: how far the tab sticks out |
 | `letter_both_sides` | yes | `straight` only: also engrave the letter, mirrored, on the bed side |
+| `edge_chamfer` | 0.4 mm | 45° chamfer on the bottom and top edges of the plate (0 = off) |
 | `lightening_window` | yes | Cut a window out of the plate to save filament and print time |
 | `engrave_plate` | yes | Also engrave the letter in the plate near the flag |
 
@@ -230,8 +231,16 @@ This is a design review of the model, not a test of real prints.
   sides. For `large_350`, 2.4 mm feels a lot more solid.
 - The window keeps a 25 mm border all around, and the area behind the flag
   stays solid.
-- All outside corners are rounded (`corner_radius` 8 mm). That lowers the risk
-  of corners lifting from the bed and is kinder to record sleeves.
+- Corners: **rounded where you look at them from above, chamfered where an
+  edge faces the bed.** The plate's outline corners are rounded
+  (`corner_radius` 8 mm). They are vertical walls, so a round prints just as
+  easily as a chamfer, round corners are less likely to lift from the bed,
+  and they don't dent record sleeves. The
+  bottom and top edges all around the plate and the window have a 0.4 mm
+  45° chamfer (`edge_chamfer`). That hides "elephant's foot" from the first
+  layer and makes the divider slide more easily between sleeves. The gusset
+  behind the `front` flag is a 45° chamfer as well, not a curved fillet: it
+  has more material, so it's stiffer, and it prints cleanly.
 - PLA softens at around 55–60 °C. Keep a PLA shelf out of strong direct
   sunlight. PETG handles a bit more heat.
 
