@@ -91,10 +91,11 @@ def covers():
         ("printables-cover", "standard", "front", "cover",
          ["--dir", "1", "-0.45", "0.25", "--center", c["fx"] + 195, 140, c["fy"] + 5,
           "--dist", 700, "--lens", 70, "--room"]),
-        # about 45 degrees from the left: the letters on the tab sides face it
+        # about 45 degrees from the left: the letters on the tab sides face it.
+        # The main Printables cover: close, so the flags carry the thumbnail.
         ("printables-cover-straight", "standard", "straight", "cover",
-         ["--dir", "1", "-0.9", "0.28", "--center", c["sx"] + 190, 165, c["fy"] + 5,
-          "--dist", 680, "--lens", 70, "--room"]),
+         ["--dir", "1", "-0.9", "0.28", "--center", c["sx"] + 185, 160, c["fy"] + 8,
+          "--dist", 560, "--lens", 70, "--room", "--exposure", "-0.8"]),
     ]
 
 

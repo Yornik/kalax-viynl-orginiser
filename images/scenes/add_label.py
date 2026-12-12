@@ -9,7 +9,7 @@ centre square (so a square or 5:4 crop keeps it):
     3D render · Design made with AI assistance
 
 White sans-serif text (Segoe UI, else Arial) on a dark-grey rounded
-rectangle at about 60 % opacity; the text is about 3 % of the image height.
+rectangle at about 60 % opacity; the text is about 2.3 % of the image height.
 The picture is a Blender render of the real model files, the design was made
 with AI assistance: the label says exactly that. Needs Pillow
 (pip install pillow).
@@ -40,8 +40,8 @@ def font(px):
 def add_label(src, dst):
     im = Image.open(src).convert("RGBA")
     w, h = im.size
-    # font size so the text itself (cap tops to descenders) is ~3 % of h
-    target = 0.03 * h
+    # font size so the text itself (cap tops to descenders) is ~2.3 % of h
+    target = 0.023 * h
     size = round(target)
     for _ in range(5):
         l, t, r, b = font(size).getbbox(TEXT)
@@ -50,7 +50,7 @@ def add_label(src, dst):
     l, t, r, b = f.getbbox(TEXT)
 
     pad_x, pad_y = round(0.6 * (b - t)), round(0.4 * (b - t))
-    margin = round(0.035 * h)
+    margin = round(0.03 * h)
     safe_left = max(0, (w - h) // 2)          # left edge of the centre square
     x0 = safe_left + margin
     y1 = h - margin

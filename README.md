@@ -1,4 +1,4 @@
-# kalax-viynl-orginiser
+# Where's My Bowie? – A–Z Record Dividers for KALLAX
 
 A way to organise a vinyl collection by letter in an IKEA KALLAX shelf.
 
