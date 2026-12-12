@@ -81,8 +81,17 @@ Your printer is smaller, for example a Prusa MINI (180 x 180 mm)? Choose
 | [`kallax_vinyl_divider.scad`](kallax_vinyl_divider.scad) | The model. Open it in OpenSCAD and use the Customizer. |
 | [`3mf/`](3mf) | Ready-to-slice 3MF files: `3mf/<set>/kallax-divider_<set>_<letter>.3mf`, where `<set>` is `standard-220mm-bed_side-tab`, `standard-220mm-bed_bent-tab`, `large-350mm-bed_side-tab` or `large-350mm-bed_bent-tab`, for A to Z and 0-9. Every file name is unique, so they can also go into one flat folder. |
 | [`export_3mf.sh`](export_3mf.sh) | Makes all 3MF files again (after you change settings) |
+| [`make_release_zips.sh`](make_release_zips.sh) | Packs exported 3MF files into the flat release zips |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Builds a new release with the zips when the model changes on `main` |
 | [`images/scenes/`](images/scenes) | Scene file and scripts that render the README pictures (OpenSCAD + Blender), and [HANDOVER.md](images/scenes/HANDOVER.md) for rendering on your own GPU |
 | [`LICENSE`](LICENSE) | CC BY-NC-SA 4.0 |
+
+## Downloads
+
+Every change to the model on `main` automatically builds a new
+[release](../../releases/latest) with ready-to-slice zips: one per size and
+tab style, the OpenSCAD source, and one with everything. The zips have no
+subfolders, and every file name is unique.
 
 ## Make your own
 
