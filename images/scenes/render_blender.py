@@ -38,12 +38,22 @@ ap.add_argument("--layers", choices=["x", "y", "z"],
                      "2 pixels per layer the lines turn into moire.")
 ap.add_argument("--layer-height", type=float, default=0.2, help="mm")
 ap.add_argument("--dof", type=float, help="depth of field: f-stop (e.g. 4), focus on --center")
+ap.add_argument("--sweep", action="store_true",
+                help="studio sweep: the floor curves up into a wall behind the scene "
+                     "(no horizon line)")
+ap.add_argument("--front-fill", type=float, default=0,
+                help="extra soft light from the camera side (power), to light the "
+                     "inside of the shelf")
 ap.add_argument("--room", action="store_true",
                 help="plain living-room look: off-white wall behind the scene, matte "
                      "floor, neutral light, one big soft window light from the upper "
                      "left, a weak fill and no rim light (for the Printables cover)")
 ap.add_argument("--window", nargs=4, type=float, default=[0.35, -1.5, 0.9, 0.8],
                 help="--room only: window light offset x y z and size (x scene size)")
+ap.add_argument("--kelvin", type=float, nargs=2, default=[6000, 5500],
+                metavar=("KEY", "FILL"),
+                help="colour temperature of the key light and of the fill / "
+                     "ambient light (the shadows); 0 0 = neutral white")
 ap.add_argument("stls", nargs="+")
 a = ap.parse_args(argv)
 
@@ -91,6 +101,36 @@ MATERIALS = {
     "steel": ((0.60, 0.60, 0.62), 0.30, 1.0),
     "dark": ((0.05, 0.05, 0.05), 0.5, 0.0),
 }
+
+
+
+def _kelvin_srgb(k):
+    """Approximate colour of a black body at k kelvin, sRGB 0..1
+    (Tanner Helland's fit)."""
+    t = k / 100
+    r = 1.0 if t <= 66 else min(1, 1.2929 * (t - 60) ** -0.1332)
+    g = (min(1, 0.3901 * math.log(t) - 0.6318) if t <= 66
+         else min(1, 1.1299 * (t - 60) ** -0.0755))
+    b = 1.0 if t >= 66 else (0.0 if t <= 19 else
+                            min(1, 0.5432 * math.log(t - 10) - 1.1963))
+    return r, g, b
+
+
+def light_colour(k):
+    """Linear light colour for k kelvin, white balanced to 6500 K, so the
+    picture only looks as warm as the difference. 0 = neutral white."""
+    if not k:
+        return (1.0, 1.0, 1.0)
+    lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    c = [lin(x) for x in _kelvin_srgb(k)]
+    w = [lin(x) for x in _kelvin_srgb(6500)]
+    c = [x / y for x, y in zip(c, w)]
+    return tuple(x / max(c) for x in c)
+
+
+KEY_COLOUR = light_colour(a.kelvin[0])
+FILL_COLOUR = light_colour(a.kelvin[1])
+
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -254,7 +294,10 @@ BRIGHT = [(0.62, 0.04, 0.03), (0.03, 0.12, 0.55), (0.75, 0.68, 0.52), (0.85, 0.2
 # Believable but made-up names (no real artists).
 FIRST = ["Marla", "Otis", "June", "Desmond", "Ines", "Rafe", "Lottie", "Bram",
          "Cleo", "Hollis", "Nadia", "Ezra", "Wren", "Tobias", "Ada", "Silas",
-         "Greta", "Milo", "Vera", "Jasper", "Odile", "Fenn", "Rosa", "Augustin"]
+         "Greta", "Milo", "Vera", "Jasper", "Odile", "Fenn", "Rosa", "Augustin",
+         "Harriet", "Leon", "Maud", "Cyrus", "Ottilie", "Ruben", "Elsa", "Barnaby",
+         "Iris", "Callum", "Petra", "Hugo", "Linnea", "Dorian", "Thea", "Ansel",
+         "Mabel", "Casimir", "Selma", "Rory", "Juno", "Emil", "Delphine", "Ivo"]
 LAST = ["Vantreight", "Pellbrook", "Harrowgate", "Quillon", "Ashdown",
         "Lindqvist", "Fenwick", "Draycott", "Marchetti", "Okafor-Hale",
         "Strandberg", "Wilde-Ferris", "Tamberlin", "Kessick", "Moraine",
@@ -273,33 +316,122 @@ TITLES = ["Night Ferry", "Blue Hours", "Coastal Weather", "Second Window",
           "Velvet Weather", "Highway Hymns", "Half Light", "Tidewater",
           "The Lamplit Year", "Sessions 1974", "Harbour Lights", "Low Tide Waltz",
           "Postcards from Nowhere", "Stillwater", "Ninth Floor", "Amber Static"]
-TITLE_A = ["Quiet", "Northern", "Paper", "Velvet", "Electric", "Slow", "Lonely",
-           "Copper", "Winter", "Golden", "Hidden", "Borrowed", "Faded", "Late"]
-TITLE_B = ["Rooms", "Harbours", "Engines", "Gardens", "Signals", "Rivers",
-           "Mornings", "Weather", "Satellites", "Postcards", "Streets", "Hymns"]
-# a deck of names and titles, each used once per picture (until it runs out)
-_deck_rng = random.Random(1972)
-_solo = [f"{f} {l}" for f in FIRST for l in LAST]
-_bands = list(BANDS)
-_deck_rng.shuffle(_solo)
-_deck_rng.shuffle(_bands)
-# about 1 in 4 are band names
-ARTISTS = [n for i in range(len(_bands)) for n in (_bands[i], *_solo[i * 3:i * 3 + 3])] \
-    + _solo[len(_bands) * 3:]
-ALL_TITLES = TITLES + [f"{x} {y}" for x in TITLE_A for y in TITLE_B]
-_deck_rng.shuffle(ALL_TITLES)
+TITLE_ADJ = ["Quiet", "Northern", "Paper", "Velvet", "Electric", "Slow", "Lonely",
+             "Copper", "Winter", "Golden", "Hidden", "Borrowed", "Faded", "Late",
+             "Silver", "Sunday", "Distant", "Wild", "Tender", "Restless", "Hollow",
+             "Burning", "Bright", "Secret", "Wooden", "Glass", "Little", "Endless",
+             "Crooked", "Gentle", "Salt", "Midnight", "Static", "Open", "Green",
+             "Second", "Broken", "Lucky", "Weightless", "Patient"]
+TITLE_NOUN = ["Rooms", "Harbours", "Engines", "Gardens", "Signals", "Rivers",
+              "Mornings", "Weather", "Satellites", "Postcards", "Streets", "Hymns",
+              "Lanterns", "Orchards", "Bridges", "Letters", "Islands", "Seasons",
+              "Mirrors", "Highways", "Stations", "Fields", "Windows", "Rain",
+              "Hearts", "Bells", "Machines", "Shores", "Echoes", "Kingdoms",
+              "Embers", "Valleys", "Dances", "Canyons", "Lullabies", "Horizons",
+              "Ballrooms", "Summers", "Engravings", "Tides"]
+SKIP_WORDS = {"THE", "&", "AT", "FROM", "OF", "AND", "A", "II", "\u00b7"}
 
 
-def load_font():
-    for f in (r"C:\Windows\Fonts\framd.ttf", r"C:\Windows\Fonts\arialbd.ttf",
-              "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-              "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"):
-        if os.path.exists(f):
-            return bpy.data.fonts.load(f)
-    return None  # Blender's own font
+def word_ok(text, used, limit=2):
+    """True if no word of text is already used limit times in this picture."""
+    return all(used.get(w, 0) < limit for w in text.upper().split() if w not in SKIP_WORDS)
 
 
-SPINE_FONT = load_font()
+def use_words(text, used):
+    for w in text.upper().split():
+        if w not in SKIP_WORDS:
+            used[w] = used.get(w, 0) + 1
+
+
+# Names are filed like in a real collection: each sleeve behind a divider
+# has an artist of that divider's letter (solo artists by last name, bands
+# without "The"), sorted, and "0-9" names before the first divider.
+SURNAMES = {
+    "A": ["Ashdown", "Abernathy", "Alcott-Vane", "Ambrose", "Arkwell", "Aldine",
+          "Averill", "Antrobus", "Ashcombe"],
+    "B": ["Brannagh", "Bellcourt", "Birchall", "Bramwell", "Bouchard",
+          "Brightling", "Baskerfield", "Blythe-Moss"],
+    "C": ["Corriveau", "Calderwood", "Carrow", "Chessington", "Cleaver-Lund",
+          "Coldridge", "Crane-Whitlow"],
+    "D": ["Draycott", "Delacourt", "Dunmore", "Devereaux", "Drummelow", "Dalby"],
+    "E": ["Elsworth", "Everleigh", "Eastwick", "Edevane", "Ellacott", "Emberly"],
+    "F": ["Fenwick", "Farrow-Lee", "Fairclough", "Ferrante", "Fallowes"],
+    "G": ["Greaves", "Gallander", "Gilchrist-Hay", "Goodwin-Pell", "Garrick"],
+    "H": ["Harrowgate", "Holloway-Pike", "Hensleigh", "Haverford", "Hollis"],
+}
+LETTER_BANDS = {
+    "A": ["The Amber Satellites", "Ashgrove Static", "Anchor & Kite"],
+    "B": ["Brass Meridian", "The Blue Ferries", "Birch Choir"],
+    "C": ["Copper Saints", "The Coastline Club", "Cinder Radio"],
+    "D": ["Driftwood Assembly", "The Dovetails", "Dusk Parade"],
+    "E": ["The Echo Gardens", "Ember Lane", "Eastbound Trio"],
+    "F": ["Field Lanterns", "The Foxglove Hours"],
+    "G": ["Glass Orchard", "The Gull Choir"],
+    "H": ["Hollow Pines Trio", "Harbour Static"],
+}
+NUMBERS = ["2", "3", "4", "7", "9", "10", "12", "19", "22", "40", "99", "100", "808"]
+NUMBER_NOUNS = ["Pine Street", "Ghosts", "Weeks North", "Kites", "Harbour Road",
+                "Sparrows", "Miles", "Doors", "Comets", "Pianos", "Strangers",
+                "Ravens", "Candles", "Sisters", "Tigers", "Ladders"]
+
+
+def filing_key(name):
+    if name[0].isdigit():
+        return (0, int(name.split()[0]), name)
+    if name.startswith("The ") or " " not in name or "&" in name or name in sum(LETTER_BANDS.values(), []):
+        return (1, name.removeprefix("The ").upper(), name)
+    return (1, name.split()[-1].upper(), name)
+
+
+def names_for(letter, n, rng, used):
+    """n different artist names filed under letter ("#" = numbers), sorted;
+    no word more than twice in the picture (used counts the words)."""
+    if letter == "#":
+        pool = [f"{x} {y}" for x in NUMBERS for y in NUMBER_NOUNS]
+    else:
+        sur = SURNAMES.get(letter) or [
+            letter + v + e for v in ("ar", "el", "or", "an", "ess")
+            for e in ("wood", "ley", "combe", "ford", "ridge")]
+        pool = ([f"{f} {l}" for f in FIRST for l in sur]
+                + LETTER_BANDS.get(letter, []) * 6)   # bands: about 1 in 4
+    rng.shuffle(pool)
+    out = []
+    for limit in (2, 3, 99):          # relax only if the pool runs out
+        for name in pool:
+            if name not in out and word_ok(name, used, limit):
+                out.append(name)
+                use_words(name, used)
+            if len(out) == n:
+                return sorted(out, key=filing_key)
+    return sorted(out, key=filing_key)
+
+
+def title_for(rng, used):
+    cands = TITLES + [f"{x} {y}" for x in TITLE_ADJ for y in TITLE_NOUN]
+    for limit in (2, 3, 99):
+        for _ in range(400):
+            t = rng.choice(cands)
+            if word_ok(t, used, limit):
+                use_words(t, used)
+                return t
+    return rng.choice(cands)
+
+
+
+
+
+def load_fonts():
+    """Spine fonts in several weights and styles; Blender's own font if none."""
+    names = ["framd.ttf", "arialbd.ttf", "arial.ttf", "segoeuil.ttf", "seguisb.ttf",
+             "bahnschrift.ttf", "georgia.ttf", "cambriab.ttf"]
+    dirs = [r"C:\Windows\Fonts", "/System/Library/Fonts/Supplemental",
+            "/usr/share/fonts/truetype/liberation"]
+    out = [bpy.data.fonts.load(os.path.join(d, n)) for d in dirs for n in names
+           if os.path.exists(os.path.join(d, n))]
+    return out or [None]
+
+
+SPINE_FONTS = load_fonts()
 text_mat = bpy.data.materials.new("spine_text")
 text_mat.use_nodes = True
 _tb = text_mat.node_tree.nodes["Principled BSDF"]
@@ -313,13 +445,13 @@ def luminance(c):
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 
-def spine_text(body, cap, at, up_offset):
+def spine_text(body, cap, at, up_offset, font=None):
     """Flat text on the spine face (+x), running from the top down. Text
     x = world -z (down the spine), text y = world +y, normal = world +x."""
     cu = bpy.data.curves.new("spine", "FONT")
     cu.body = body
-    if SPINE_FONT:
-        cu.font = SPINE_FONT
+    if font:
+        cu.font = font
     cu.size = cap / 0.72          # cap height is about 0.72 of the em size
     cu.align_x = "LEFT"
     cu.align_y = "CENTER"
@@ -331,7 +463,7 @@ def spine_text(body, cap, at, up_offset):
     return ob
 
 
-def stage_sleeve(ob, key, index):
+def stage_sleeve(ob, key, index, artist, title):
     rng = random.Random(zlib.crc32(f"{key}/{index}".encode()))
     dark_scene = key.startswith("drec")
     base = MATERIALS[key][0]
@@ -354,8 +486,7 @@ def stage_sleeve(ob, key, index):
     t = (y1 - y0) * 1000          # spine thickness, mm
     parts = [ob]
     if t >= 2.5:
-        artist = ARTISTS[index % len(ARTISTS)]
-        title = ALL_TITLES[index % len(ALL_TITLES)]
+        font = rng.choice(SPINE_FONTS)
         if luminance(col) < 0.12:   # light print on dark sleeves
             ink = (0.13, 0.125, 0.11) if dark_scene else (0.62, 0.60, 0.54)
             ink = tuple(c * rng.uniform(0.8, 1.1) for c in ink)
@@ -367,11 +498,11 @@ def stage_sleeve(ob, key, index):
             cap = min(5.0, max(3.0, (t - 2) / 3.2))  # two lines, 3-5 mm caps
             gap = cap * 0.85
             for body, off in ((artist.upper(), +gap), (title.upper(), -gap)):
-                parts.append(spine_text(body, cap / 1000, at, off / 1000))
+                parts.append(spine_text(body, cap / 1000, at, off / 1000, font))
         else:
             cap = min(3.0, max(1.4, t * 0.5))      # one line on thin spines
             parts.append(spine_text(f"{artist.upper()}  \u00b7  {title.upper()}",
-                                    cap / 1000, at, 0))
+                                    cap / 1000, at, 0, font))
         for p_ in parts[1:]:
             p_.color = (*ink, 1)
     # lean: a turn of up to 1.5 degrees around the vertical axis through the
@@ -385,11 +516,49 @@ def stage_sleeve(ob, key, index):
     return parts
 
 
-_sleeves = [o for o in objs if o.active_material and
-            o.active_material.name.split(".")[0].startswith(("rec", "drec"))]
+def _key(o):
+    return o.active_material.name.split(".")[0] if o.active_material else ""
+
+
+def _mid_y(o):
+    ys = [(o.matrix_world @ v.co).y for v in o.data.vertices]
+    return (min(ys) + max(ys)) / 2
+
+
+_sleeves = [o for o in objs if _key(o).startswith(("rec", "drec"))]
+# divider bodies (not the letter parts); the k-th divider from the left
+# (-y) has letter A + k, as in every scene
+_dividers = sorted(_mid_y(o) for o in objs
+                   if _key(o) in ("orange", "black", "blue", "green", "yellow", "red"))
+_groups = {}
+for _o in _sleeves:
+    _groups.setdefault(sum(_mid_y(_o) > d for d in _dividers), []).append(_o)
+_artist = {}
+_title = {}
+_used_words = {}
+_name_rng = random.Random(1966)
+for _g, _members in sorted(_groups.items()):
+    _members.sort(key=_mid_y)
+    if _g == 0:
+        _letters = ["#"] * len(_members)
+    elif _g < len(_dividers):
+        _letters = [chr(64 + _g)] * len(_members)
+    else:
+        # after the last divider: its letter, then the next letters
+        _chunk = max(4, math.ceil(len(_members) / 4))
+        _letters = [chr(64 + _g + i // _chunk) for i in range(len(_members))]
+    _names = {L: names_for(L, _letters.count(L), _name_rng, _used_words)
+              for L in sorted(set(_letters))}
+    _used = {L: 0 for L in _names}
+    for _o, L in zip(_members, _letters):
+        _artist[_o.name] = _names[L][_used[L]]
+        _used[L] += 1
+for _o in sorted(_sleeves, key=_mid_y):
+    _title[_o.name] = title_for(_name_rng, _used_words)
+
 for _i, _o in enumerate(sorted(_sleeves, key=lambda o: (o.active_material.name,
                                                        round(min((o.matrix_world @ v.co).y for v in o.data.vertices), 5)))):
-    objs.extend(stage_sleeve(_o, _o.active_material.name.split(".")[0], _i)[1:])
+    objs.extend(stage_sleeve(_o, _key(_o), _i, _artist[_o.name], _title[_o.name])[1:])
 
 lo = Vector((min(min((o.matrix_world @ Vector(c)).x for c in o.bound_box) for o in objs),
              min(min((o.matrix_world @ Vector(c)).y for c in o.bound_box) for o in objs),
@@ -408,6 +577,36 @@ fb = fm.node_tree.nodes["Principled BSDF"]
 fb.inputs["Base Color"].default_value = (0.62, 0.60, 0.57, 1)
 fb.inputs["Roughness"].default_value = 0.8
 floor.data.materials.append(fm)
+
+if a.sweep:
+    # replace the flat floor by a sweep: flat under the scene, then a smooth
+    # quarter circle up into a wall behind it, seen from the camera side
+    import bmesh
+    bpy.data.objects.remove(floor)
+    back = Vector((-a.dir[0], -a.dir[1], 0)).normalized()   # away from the camera
+    side = Vector((-back.y, back.x, 0))
+    c0 = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z - 0.0005))
+    start = max((hi - lo).x, (hi - lo).y) * 0.9 + 0.15     # curve starts behind the scene
+    radius = 0.9
+    prof = [(-6.0, 0.0), (start, 0.0)]
+    prof += [(start + radius * math.sin(t * math.pi / 2 / 24),
+              radius - radius * math.cos(t * math.pi / 2 / 24)) for t in range(1, 25)]
+    prof += [(start + radius, 6.0)]
+    bm = bmesh.new()
+    rows = []
+    for s_, z_ in prof:
+        p0 = c0 + back * s_ + Vector((0, 0, z_))
+        rows.append([bm.verts.new(p0 + side * w) for w in (-8.0, 8.0)])
+    for r0, r1 in zip(rows, rows[1:]):
+        bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
+    me = bpy.data.meshes.new("cyc")
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    floor = bpy.data.objects.new("cyc", me)
+    scene.collection.objects.link(floor)
+    floor.data.materials.append(fm)
 
 if a.room:
     # plain matte floor and an off-white wall just behind the scene
@@ -430,18 +629,19 @@ world = bpy.data.worlds.new("studio")
 scene.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
-bg.inputs["Color"].default_value = (0.80, 0.82, 0.86, 1)
+bg.inputs["Color"].default_value = (*[c * f for c, f in zip((0.80, 0.82, 0.86), FILL_COLOUR)], 1)
 bg.inputs["Strength"].default_value = 0.15
 if a.room:
-    bg.inputs["Color"].default_value = (0.85, 0.85, 0.85, 1)  # neutral, no tint
+    bg.inputs["Color"].default_value = (*[0.85 * f for f in FILL_COLOUR], 1)
     bg.inputs["Strength"].default_value = 0.25
 
 # --- lights: key (soft shadows), fill, rim ---------------------------------
 center = Vector(a.center) * 0.001 if a.center else (lo + hi) / 2
 
 
-def area_light(name, offset, power, sz):
+def area_light(name, offset, power, sz, colour=(1, 1, 1)):
     ld = bpy.data.lights.new(name, "AREA")
+    ld.color = colour
     ld.energy = power * (size / 0.5) ** 2
     ld.size = sz * size
     lo_ = bpy.data.objects.new(name, ld)
@@ -454,12 +654,18 @@ if a.room:
     # a soft "window" at the upper left, low enough to rake across the
     # raised letters so they read in a thumbnail; a weak fill from the
     # camera side; no rim light (no halos)
-    area_light("window", a.window[:3], 16, a.window[3])
-    area_light("fill", (1.4, 0.6, 0.4), 2.0, 1.5)
+    area_light("window", a.window[:3], 16, a.window[3], KEY_COLOUR)
+    area_light("fill", (1.4, 0.6, 0.4), 2.0, 1.5, FILL_COLOUR)
 else:
-    area_light("key", (1.2, -0.8, 1.6), 18, 0.5)
-    area_light("fill", (-0.6, -1.4, 0.6), 2.5, 1.2)
-    area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5)
+    area_light("key", (1.2, -0.8, 1.6), 18, 0.5, KEY_COLOUR)
+    area_light("fill", (-0.6, -1.4, 0.6), 2.5, 1.2, FILL_COLOUR)
+    area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5, FILL_COLOUR)
+if a.front_fill:
+    # big soft light just above the camera: lights the inside of the shelf
+    # and puts a soft highlight on the tabs
+    _d = Vector(a.dir).normalized()
+    area_light("front", tuple(_d * 1.6 + Vector((0, 0, 0.5))), a.front_fill, 1.2,
+               FILL_COLOUR)
 
 # --- camera -----------------------------------------------------------------
 cam_d = bpy.data.cameras.new("cam")

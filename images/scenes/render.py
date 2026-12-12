@@ -61,13 +61,16 @@ def shots(preset):
          ["--dir", "1", "-0.8", "0.7", "--center", fx - 5, -15, fy + 5, "--dist", 240, "--lens", 50]),
         ("side-tab", "side", "standing",
          ["--dir", "0.85", "-0.9", "0.55", "--center", sx - 5, -1, fy + 5, "--dist", 240, "--lens", 50]),
-        # front frame of the cube complete, a little cropped at the back so the
-        # flags are bigger
+        # tight on the tabs (they fill at least a third of the frame), with
+        # the front edge of the cube for context; a sweep instead of a
+        # horizon, and a soft front light into the shelf
         ("in-kallax-bent-tab", "bent", "shelf",
-         ["--dir", "1", "-0.45", "0.32", "--center", 330, 170, 160, "--dist", 880, "--lens", 50]),
+         ["--dir", "1", "-0.45", "0.32", "--center", 388, 150, fy - 5, "--dist", 380,
+          "--lens", 50, "--sweep", "--front-fill", 6]),
         # more from the side: the side tabs carry the letter on their side
         ("in-kallax-side-tab", "side", "shelf",
-         ["--dir", "1", "-0.9", "0.28", "--center", 350, 170, 155, "--dist", 900, "--lens", 50]),
+         ["--dir", "1", "-0.9", "0.28", "--center", 388, 150, fy - 5, "--dist", 380,
+          "--lens", 50, "--sweep", "--front-fill", 6]),
     ]
     if preset == "standard":
         # Macro of the finished bent tab with 0.2 mm layer lines. The flag is
