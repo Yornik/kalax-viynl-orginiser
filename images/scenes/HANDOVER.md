@@ -122,5 +122,8 @@ python images/scenes/render.py --only printables-cover printables-cover-straight
 That renders `images/printables-cover-clean.png` and
 `images/printables-cover-straight-clean.png`, then `add_label.py` (Pillow)
 writes the labelled `printables-cover.png` and `printables-cover-straight.png`.
+The main cover (`printables-cover-straight.png`) also gets the project title
+and a subtitle (`COVER_TITLES` in render.py, `--title` / `--subtitle` in
+add_label.py): white text on a soft fade from the top edge.
 Keep the flags and the label inside the centre square (x 300 to 2100 at
 2400 px): Printables may crop to square or 5:4.
