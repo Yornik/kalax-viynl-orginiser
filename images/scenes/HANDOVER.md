@@ -12,7 +12,13 @@ machine without a GPU. Render the final ones on a PC with a decent GPU.
   the OpenImageDenoise denoiser.
 - **OpenSCAD** 2021.01 or newer from [openscad.org](https://openscad.org/downloads.html).
 - **Python 3.8+**.
-- This branch checked out: `claude/festive-ride-2klfhc`.
+- **Git**, and this repository cloned with the branch checked out:
+
+  ```sh
+  git clone https://github.com/Yornik/kalax-viynl-orginiser
+  cd kalax-viynl-orginiser
+  git checkout claude/festive-ride-2klfhc
+  ```
 
 ## Run it yourself
 
@@ -36,10 +42,12 @@ console output.
 
 ## Or hand it to Claude Code on your PC
 
-Open Claude Code in your clone of the repository and paste this:
+Open Claude Code in any folder and paste this:
 
 ```text
-Check out the branch claude/festive-ride-2klfhc and pull it.
+Clone https://github.com/Yornik/kalax-viynl-orginiser into the current
+folder (skip the clone if it is already there), cd into it, then check
+out the branch claude/festive-ride-2klfhc and pull it.
 
 Then render the README pictures for this repo on my GPU. Read
 images/scenes/HANDOVER.md first. The pipeline is images/scenes/render.py
