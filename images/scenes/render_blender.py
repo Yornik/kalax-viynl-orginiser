@@ -7,12 +7,15 @@
 # The material of each STL comes from the end of its file name
 # (..._orange.stl, ..._bed.stl, ...). Sizes are in mm.
 import argparse
+import colorsys
 import math
 import os
+import random
 import sys
+import zlib
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 ap = argparse.ArgumentParser()
@@ -74,6 +77,7 @@ MATERIALS = {
     "rec3": ((0.05, 0.09, 0.20), 0.45, 0.0),   # navy
     "rec4": ((0.42, 0.30, 0.09), 0.7, 0.0),    # mustard
     "rec5": ((0.30, 0.30, 0.29), 0.65, 0.0),   # grey
+    "rec6": ((0.50, 0.50, 0.50), 0.45, 0.0),   # saturated: see BRIGHT
     # the same, much darker, for the cover: the coloured flags must pop
     "drec0": ((0.17, 0.155, 0.13), 0.75, 0.0),
     "drec1": ((0.025, 0.025, 0.027), 0.35, 0.0),
@@ -81,6 +85,7 @@ MATERIALS = {
     "drec3": ((0.02, 0.03, 0.065), 0.45, 0.0),
     "drec4": ((0.12, 0.085, 0.03), 0.7, 0.0),
     "drec5": ((0.07, 0.07, 0.068), 0.65, 0.0),
+    "drec6": ((0.20, 0.20, 0.20), 0.45, 0.0),
     "white": ((0.85, 0.85, 0.83), 0.55, 0.0),
     "brass": ((0.80, 0.60, 0.20), 0.25, 1.0),
     "steel": ((0.60, 0.60, 0.62), 0.30, 1.0),
@@ -181,61 +186,11 @@ def add_flakes(m, bsdf, cell_mm=0.12, share=0.025):
     nt.links.new(rough.outputs[0], bsdf.inputs["Roughness"])
 
 
-def add_sleeve_variation(m, bsdf, base):
-    """Every LP sleeve its own shade, and on about 60 % of them a thin plain
-    "title" line on the spine (no text). Each sleeve is its own object (see
-    the import below), so Object Info > Random differs per sleeve."""
-    nt = m.node_tree
-    N = nt.nodes.new
-    L = nt.links.new
-
-    def math(op, x, y=None):
-        n = N("ShaderNodeMath")
-        n.operation = op
-        for i, v in enumerate((x, y)):
-            if v is None:
-                continue
-            if isinstance(v, (int, float)):
-                n.inputs[i].default_value = v
-            else:
-                L(v, n.inputs[i])
-        return n.outputs[0]
-
-    rnd = N("ShaderNodeObjectInfo").outputs["Random"]
-    r2 = math("FRACT", math("MULTIPLY", rnd, 7.13))
-    r3 = math("FRACT", math("MULTIPLY", rnd, 13.71))
-    r4 = math("FRACT", math("MULTIPLY", rnd, 29.37))
-    hsv = N("ShaderNodeHueSaturation")
-    hsv.inputs["Color"].default_value = (*base, 1)
-    L(math("ADD", math("MULTIPLY", rnd, 0.08), 0.46), hsv.inputs["Hue"])
-    L(math("ADD", math("MULTIPLY", r2, 0.6), 0.7), hsv.inputs["Saturation"])
-    L(math("ADD", math("MULTIPLY", r3, 0.8), 0.6), hsv.inputs["Value"])
-
-    # title line: middle third of the spine, random height and length,
-    # only on the spine face (+x)
-    gen = N("ShaderNodeTexCoord").outputs["Generated"]
-    sep = N("ShaderNodeSeparateXYZ")
-    L(gen, sep.inputs[0])
-    nrm = N("ShaderNodeSeparateXYZ")
-    L(N("ShaderNodeNewGeometry").outputs["Normal"], nrm.inputs[0])
-    across = math("LESS_THAN", math("ABSOLUTE", math("SUBTRACT", sep.outputs["Y"], 0.5)), 0.12)
-    z0 = math("ADD", math("MULTIPLY", r2, 0.45), 0.2)
-    z1 = math("ADD", z0, math("ADD", math("MULTIPLY", r3, 0.18), 0.08))
-    along = math("MULTIPLY", math("GREATER_THAN", sep.outputs["Z"], z0),
-                 math("LESS_THAN", sep.outputs["Z"], z1))
-    mask = math("MULTIPLY", math("MULTIPLY", across, along),
-                math("MULTIPLY", math("GREATER_THAN", nrm.outputs["X"], 0.9),
-                     math("LESS_THAN", r4, 0.6)))
-    light = sum(base) / 3 < 0.2
-    mix = N("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    L(mask, mix.inputs["Factor"])
-    L(hsv.outputs["Color"], mix.inputs["A"])
-    # a print colour near the sleeve's own: lighter on dark sleeves, darker
-    # on light ones, never bright
-    mix.inputs["B"].default_value = ((*[min(0.32, c * 2.5 + 0.07) for c in base], 1)
-                                     if light else (*[c * 0.35 for c in base], 1))
-    L(mix.outputs["Result"], bsdf.inputs["Base Color"])
+def add_sleeve_colour(m, bsdf):
+    """Each LP sleeve is its own object with its own colour in Object > Color
+    (set in the sleeve staging below), so one material serves all of them."""
+    info = m.node_tree.nodes.new("ShaderNodeObjectInfo")
+    m.node_tree.links.new(info.outputs["Color"], bsdf.inputs["Base Color"])
 
 
 def material(name):
@@ -263,7 +218,7 @@ def material(name):
         if a.layers:
             add_layer_lines(m, bsdf, a.layers, a.layer_height)
     if name.startswith(("rec", "drec")):
-        add_sleeve_variation(m, bsdf, col)
+        add_sleeve_colour(m, bsdf)
     return m
 
 
@@ -289,6 +244,152 @@ for path in a.stls:
         objs.extend(bpy.context.selected_objects)
     else:
         objs.append(ob)
+
+# --- LP sleeves: colour, spine text and a small lean -----------------------
+# Saturated spines (the rec6 / drec6 group, about 1 in 6 sleeves): bright
+# red, cobalt, cream, orange. On the cover (drec) they are darker, so the
+# coloured tabs stay the brightest things in the picture.
+BRIGHT = [(0.62, 0.04, 0.03), (0.03, 0.12, 0.55), (0.75, 0.68, 0.52), (0.85, 0.28, 0.02)]
+
+# Believable but made-up names (no real artists).
+FIRST = ["Marla", "Otis", "June", "Desmond", "Ines", "Rafe", "Lottie", "Bram",
+         "Cleo", "Hollis", "Nadia", "Ezra", "Wren", "Tobias", "Ada", "Silas",
+         "Greta", "Milo", "Vera", "Jasper", "Odile", "Fenn", "Rosa", "Augustin"]
+LAST = ["Vantreight", "Pellbrook", "Harrowgate", "Quillon", "Ashdown",
+        "Lindqvist", "Fenwick", "Draycott", "Marchetti", "Okafor-Hale",
+        "Strandberg", "Wilde-Ferris", "Tamberlin", "Kessick", "Moraine",
+        "Delacourt", "Brannagh", "Holloway-Pike", "Szabian", "Corriveau"]
+BANDS = ["The Velvet Hinges", "Glass Orchard", "Northbound Static",
+         "The Tin Cathedrals", "Hollow Pines Trio", "Copper Saints",
+         "Lantern Field", "The Quiet Engines", "Saltmarsh Radio",
+         "Neon Harbour", "The Marigold Fires", "Low Orbit Choir",
+         "Brass Meridian", "The Wednesday Kites", "Driftwood Assembly",
+         "Paper Moth", "Sundial Club", "The Amber Satellites",
+         "Kestrel & Vane", "The Slow Ferries"]
+TITLES = ["Night Ferry", "Blue Hours", "Coastal Weather", "Second Window",
+          "Slow Bloom", "Field Recordings", "Small Hours Again", "Paper Suns",
+          "Southbound", "Live at the Corn Exchange", "Greatest Hits",
+          "Volume II", "Midnight Kitchen", "Orange Groves", "Cold Radio",
+          "Velvet Weather", "Highway Hymns", "Half Light", "Tidewater",
+          "The Lamplit Year", "Sessions 1974", "Harbour Lights", "Low Tide Waltz",
+          "Postcards from Nowhere", "Stillwater", "Ninth Floor", "Amber Static"]
+TITLE_A = ["Quiet", "Northern", "Paper", "Velvet", "Electric", "Slow", "Lonely",
+           "Copper", "Winter", "Golden", "Hidden", "Borrowed", "Faded", "Late"]
+TITLE_B = ["Rooms", "Harbours", "Engines", "Gardens", "Signals", "Rivers",
+           "Mornings", "Weather", "Satellites", "Postcards", "Streets", "Hymns"]
+# a deck of names and titles, each used once per picture (until it runs out)
+_deck_rng = random.Random(1972)
+_solo = [f"{f} {l}" for f in FIRST for l in LAST]
+_bands = list(BANDS)
+_deck_rng.shuffle(_solo)
+_deck_rng.shuffle(_bands)
+# about 1 in 4 are band names
+ARTISTS = [n for i in range(len(_bands)) for n in (_bands[i], *_solo[i * 3:i * 3 + 3])] \
+    + _solo[len(_bands) * 3:]
+ALL_TITLES = TITLES + [f"{x} {y}" for x in TITLE_A for y in TITLE_B]
+_deck_rng.shuffle(ALL_TITLES)
+
+
+def load_font():
+    for f in (r"C:\Windows\Fonts\framd.ttf", r"C:\Windows\Fonts\arialbd.ttf",
+              "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+              "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"):
+        if os.path.exists(f):
+            return bpy.data.fonts.load(f)
+    return None  # Blender's own font
+
+
+SPINE_FONT = load_font()
+text_mat = bpy.data.materials.new("spine_text")
+text_mat.use_nodes = True
+_tb = text_mat.node_tree.nodes["Principled BSDF"]
+_tb.inputs["Roughness"].default_value = 0.55
+text_mat.node_tree.links.new(
+    text_mat.node_tree.nodes.new("ShaderNodeObjectInfo").outputs["Color"],
+    _tb.inputs["Base Color"])
+
+
+def luminance(c):
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def spine_text(body, cap, at, up_offset):
+    """Flat text on the spine face (+x), running from the top down. Text
+    x = world -z (down the spine), text y = world +y, normal = world +x."""
+    cu = bpy.data.curves.new("spine", "FONT")
+    cu.body = body
+    if SPINE_FONT:
+        cu.font = SPINE_FONT
+    cu.size = cap / 0.72          # cap height is about 0.72 of the em size
+    cu.align_x = "LEFT"
+    cu.align_y = "CENTER"
+    ob = bpy.data.objects.new("spine", cu)
+    bpy.context.collection.objects.link(ob)
+    rot = Matrix(((0, 0, 1), (0, 1, 0), (-1, 0, 0))).to_4x4()
+    ob.matrix_world = Matrix.Translation(at + Vector((0, up_offset, 0))) @ rot
+    ob.data.materials.append(text_mat)
+    return ob
+
+
+def stage_sleeve(ob, key, index):
+    rng = random.Random(zlib.crc32(f"{key}/{index}".encode()))
+    dark_scene = key.startswith("drec")
+    base = MATERIALS[key][0]
+    if key.endswith("6"):
+        base = rng.choice(BRIGHT)
+        if dark_scene:
+            base = tuple(c * 0.45 for c in base)
+    # each sleeve its own shade of its group colour
+    h, s_, v = colorsys.rgb_to_hsv(*base)
+    h = (h + rng.uniform(-0.04, 0.04)) % 1
+    s_ = min(1, s_ * rng.uniform(0.7, 1.3))
+    v = v * rng.uniform(0.6, 1.25) if not key.endswith("6") else v * rng.uniform(0.85, 1.1)
+    col = colorsys.hsv_to_rgb(h, s_, v)
+    ob.color = (*col, 1)
+
+    vs = [ob.matrix_world @ p.co for p in ob.data.vertices]
+    x1 = max(p.x for p in vs)
+    y0, y1 = min(p.y for p in vs), max(p.y for p in vs)
+    z0, z1 = min(p.z for p in vs), max(p.z for p in vs)
+    t = (y1 - y0) * 1000          # spine thickness, mm
+    parts = [ob]
+    if t >= 2.5:
+        artist = ARTISTS[index % len(ARTISTS)]
+        title = ALL_TITLES[index % len(ALL_TITLES)]
+        if luminance(col) < 0.12:   # light print on dark sleeves
+            ink = (0.13, 0.125, 0.11) if dark_scene else (0.62, 0.60, 0.54)
+            ink = tuple(c * rng.uniform(0.8, 1.1) for c in ink)
+        else:                       # dark print on light sleeves
+            ink = tuple(c * 0.12 for c in col)
+        top = z1 - rng.uniform(0.012, 0.045)        # 12-45 mm from the top
+        at = Vector((x1 + 0.00005, (y0 + y1) / 2, top))
+        if t >= 8:
+            cap = min(5.0, max(3.0, (t - 2) / 3.2))  # two lines, 3-5 mm caps
+            gap = cap * 0.85
+            for body, off in ((artist.upper(), +gap), (title.upper(), -gap)):
+                parts.append(spine_text(body, cap / 1000, at, off / 1000))
+        else:
+            cap = min(3.0, max(1.4, t * 0.5))      # one line on thin spines
+            parts.append(spine_text(f"{artist.upper()}  \u00b7  {title.upper()}",
+                                    cap / 1000, at, 0))
+        for p_ in parts[1:]:
+            p_.color = (*ink, 1)
+    # lean: a turn of up to 1.5 degrees around the vertical axis through the
+    # middle of the spine, so the spine stays where it stands
+    pivot = Vector((x1, (y0 + y1) / 2, 0))
+    turn = (Matrix.Translation(pivot)
+            @ Matrix.Rotation(math.radians(rng.uniform(-1.5, 1.5)), 4, "Z")
+            @ Matrix.Translation(-pivot))
+    for p_ in parts:
+        p_.matrix_world = turn @ p_.matrix_world
+    return parts
+
+
+_sleeves = [o for o in objs if o.active_material and
+            o.active_material.name.split(".")[0].startswith(("rec", "drec"))]
+for _i, _o in enumerate(sorted(_sleeves, key=lambda o: (o.active_material.name,
+                                                       round(min((o.matrix_world @ v.co).y for v in o.data.vertices), 5)))):
+    objs.extend(stage_sleeve(_o, _o.active_material.name.split(".")[0], _i)[1:])
 
 lo = Vector((min(min((o.matrix_world @ Vector(c)).x for c in o.bound_box) for o in objs),
              min(min((o.matrix_world @ Vector(c)).y for c in o.bound_box) for o in objs),

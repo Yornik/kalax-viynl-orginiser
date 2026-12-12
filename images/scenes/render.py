@@ -35,7 +35,7 @@ BUILD = os.path.join(HERE, "build")
 
 PARTS = ["orange", "orange_dark", "black", "black_dark", "blue", "green",
          "yellow", "red", "letter_black", "letter_orange", "bed",
-         *[f"rec{i}" for i in range(6)], *[f"drec{i}" for i in range(6)], "white", "brass", "steel", "dark"]
+         *[f"rec{i}" for i in range(7)], *[f"drec{i}" for i in range(7)], "white", "brass", "steel", "dark"]
 
 # Flag centres in mm, from kallax_vinyl_divider.scad:
 #   fx = plate_depth + flag_reach            (face of the bent tab)
