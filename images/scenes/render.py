@@ -5,7 +5,7 @@ Works on Windows, macOS and Linux. Needs Python 3.8+, OpenSCAD and
 Blender 4.x (an official build from blender.org: it has GPU rendering and
 the OpenImageDenoise denoiser).
 
-    python images/scenes/render.py                       # all 12 pictures
+    python images/scenes/render.py                       # all 13 pictures
     python images/scenes/render.py --samples 32 --size 800 600   # quick draft
     python images/scenes/render.py --only standard-front-flag
     python images/scenes/render.py --device CPU
@@ -44,7 +44,7 @@ def shots(preset):
     c = CENTRES[preset]
     fx, sx, fy = c["fx"], c["sx"], c["fy"]
     # name, flag_style, scene, blender camera arguments
-    return [
+    out = [
         ("print-bed", "front", "bed", ["--dir", "0.55", "-0.75", "0.9"]),
         ("printing-2colour", "straight", "printing",
          ["--dir", "0.7", "-1", "0.45", "--center", sx, fy, 8, "--dist", 150, "--lens", 60]),
@@ -55,6 +55,16 @@ def shots(preset):
         ("in-kallax-front", "front", "shelf", ["--dir", "1", "-0.45", "0.4", "--lens", 40]),
         ("in-kallax-straight", "straight", "shelf", ["--dir", "1", "-0.45", "0.4", "--lens", 40]),
     ]
+    if preset == "standard":
+        # Macro of the finished front flag with 0.2 mm layer lines. The flag is
+        # the same in both sizes, so one picture is enough. Frame is about
+        # 65 mm wide: about 5 pixels per layer at 1600 px, so the lines
+        # resolve without moire. The face was printed standing, so its layers
+        # stack along world y when the divider stands.
+        out.append(("front-flag-macro", "front", "standing",
+                     ["--dir", "1", "-0.5", "0.3", "--center", fx + 3, -15, fy,
+                      "--dist", 90, "--lens", 50, "--layers", "y", "--dof", 8]))
+    return out
 
 
 def find_tool(env, names, patterns):

@@ -28,8 +28,18 @@ ap.add_argument("--view", default="Standard")
 ap.add_argument("--size", nargs=2, type=int, default=[1600, 1200])
 ap.add_argument("--device", choices=["auto", "GPU", "CPU"], default="auto",
                 help="auto: use a GPU if Blender finds one (OptiX/CUDA/HIP/oneAPI/Metal)")
+ap.add_argument("--layers", choices=["x", "y", "z"],
+                help="add 0.2 mm layer lines on the PLA parts; the world axis that "
+                     "was 'up' on the print bed (z for parts lying as printed, "
+                     "y for standing dividers). Only for close-ups: below about "
+                     "2 pixels per layer the lines turn into moire.")
+ap.add_argument("--layer-height", type=float, default=0.2, help="mm")
+ap.add_argument("--dof", type=float, help="depth of field: f-stop (e.g. 4), focus on --center")
 ap.add_argument("stls", nargs="+")
 a = ap.parse_args(argv)
+
+# Parts that are 3D-printed get the PLA material below.
+PLA = {"orange", "orange_dark", "blue", "white", "white_dark"}
 
 MATERIALS = {
     # name: (base colour, roughness, metallic)
@@ -51,6 +61,42 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 
+def set_input(node, names, value):
+    """Set the first input that exists: input names differ between Blender versions."""
+    for n in names:
+        if n in node.inputs:
+            node.inputs[n].default_value = value
+            return
+
+
+def add_layer_lines(m, bsdf, axis, layer_mm):
+    """Rounded ridges every layer_mm along a world axis, as a bump map.
+
+    |sin(pi * pos / h)| gives a round top per layer and a sharp groove between
+    layers, like the side wall of an FDM print. Faces that are flat to the
+    axis (top and bottom of a plate) get no lines, as in a real print.
+    """
+    nt = m.node_tree
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = math.pi / (layer_mm * 0.001)  # scene is in metres
+    nt.links.new(sep.outputs[axis.upper()], mul.inputs[0])
+    sin = nt.nodes.new("ShaderNodeMath")
+    sin.operation = "SINE"
+    nt.links.new(mul.outputs[0], sin.inputs[0])
+    ab = nt.nodes.new("ShaderNodeMath")
+    ab.operation = "ABSOLUTE"
+    nt.links.new(sin.outputs[0], ab.inputs[0])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 1.0
+    bump.inputs["Distance"].default_value = layer_mm * 0.001 * 0.25
+    nt.links.new(ab.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def material(name):
     col, rough, metal = MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.5, 0.0))
     m = bpy.data.materials.new(name)
@@ -59,6 +105,19 @@ def material(name):
     bsdf.inputs["Base Color"].default_value = (*col, 1)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
+    if name in PLA:
+        # PLA: satin, a bit glossier than generic plastic, IOR about 1.46,
+        # a thin glossy "skin" and a little light scattering inside, which
+        # makes thin edges glow slightly like a real print.
+        bsdf.inputs["Roughness"].default_value = 0.32
+        set_input(bsdf, ["IOR"], 1.46)
+        set_input(bsdf, ["Coat Weight", "Clearcoat"], 0.15)
+        set_input(bsdf, ["Coat Roughness", "Clearcoat Roughness"], 0.25)
+        set_input(bsdf, ["Subsurface Weight", "Subsurface"], 0.15)
+        set_input(bsdf, ["Subsurface Radius"], (1.0, 0.45, 0.25))
+        set_input(bsdf, ["Subsurface Scale"], 0.0008)  # about 1 mm, in metres
+        if a.layers:
+            add_layer_lines(m, bsdf, a.layers, a.layer_height)
     return m
 
 
@@ -137,6 +196,10 @@ cam.location = center + direction * dist
 cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
 cam_d.clip_start = 0.001
 cam_d.clip_end = 100
+if a.dof:
+    cam_d.dof.use_dof = True
+    cam_d.dof.focus_distance = dist
+    cam_d.dof.aperture_fstop = a.dof
 
 # --- render settings --------------------------------------------------------
 def pick_device(want):

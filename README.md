@@ -202,6 +202,11 @@ This is a design review of the model, not a test of real prints.
   joint across the layer lines. Lift the divider by the plate, not by the
   flag. Use PETG (more forgiving than PLA here). For extra strength, set
   `flag_face_thickness = 4` and `flag_gusset = 12`.
+- **Layer lines:** the flag face is printed standing up, so its 0.2 mm
+  layers run across the face, and across the letter, as vertical lines:
+
+  ![Macro of the front flag with layer lines](images/standard-front-flag-macro.png)
+
 - **Overhangs:** the raised letter sticks 1 mm out of a standing wall. That
   is a tiny overhang that every printer handles. The rounded top corners of the
   face are fine as well.

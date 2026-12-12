@@ -26,7 +26,7 @@ machine without a GPU. Render the final ones on a PC with a decent GPU.
 python images/scenes/render.py
 ```
 
-That renders all 12 pictures at 1600 x 1200 with 256 samples on the GPU
+That renders all 13 pictures at 1600 x 1200 with 256 samples on the GPU
 (OptiX on NVIDIA), with denoising. On an RTX 5080, expect seconds per picture,
 not minutes. Options:
 
@@ -60,13 +60,13 @@ images/scenes/render_blender.py renders them in Blender Cycles).
    "render device: OPTIX / ..." shows up. If it says CPU, find out why before
    going on (Blender version, driver, Cycles device preferences).
 2. Do a draft pass: `python images/scenes/render.py --samples 32 --size 800 600`.
-   Look at every one of the 12 PNGs in images/ and check: subject well
+   Look at every one of the 13 PNGs in images/ and check: subject well
    framed and not cut off, orange plastic saturated (not washed out), soft
    shadows visible, letters readable. The intended content of each picture is
    in the "Pictures" table in images/scenes/HANDOVER.md. Fix camera values in
    render.py (shots()) and lights/materials/exposure in render_blender.py until
-   all 12 look good. Do not change kallax_vinyl_divider.scad.
-3. Final pass: `python images/scenes/render.py --samples 512`. Look at all 12
+   all 13 look good. Do not change kallax_vinyl_divider.scad.
+3. Final pass: `python images/scenes/render.py --samples 512`. Look at all 13
    again.
 4. Commit only images/*.png and any changes to images/scenes/, on the branch
    claude/festive-ride-2klfhc, and push. Do not commit images/scenes/build/.
@@ -83,7 +83,9 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 | `*-straight-flag.png` | The `straight` tab sticking forward out of the plate, with a readable letter on its side |
 | `*-in-kallax-front.png` / `*-in-kallax-straight.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, blue B) and their flags visible at the front |
 
-`*` is `standard` and `large_350`, so 12 pictures in all.
+| `standard-front-flag-macro.png` | Macro of the finished `front` flag (about 65 mm wide), with 0.2 mm layer lines running vertically across the face and the letter, and shallow depth of field |
+
+`*` is `standard` and `large_350`. With the macro (`standard` only: the flag is the same in both sizes), that makes 13 pictures in all.
 
 ## Settings worth knowing (render_blender.py)
 
@@ -93,4 +95,7 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 | `--samples` | 256 (render.py) | Adaptive sampling is on, so more samples mostly cost time in noisy areas |
 | `--exposure` | -1.0 | Darker or lighter overall |
 | `--view` | `Standard` | `AgX` gives softer highlights but less saturated orange |
+| PLA material | parts in `PLA` | Satin, IOR 1.46, thin coat, a little subsurface scattering, in `material()` |
+| `--layers x/y/z` | macro only | 0.2 mm layer-line bump along that world axis. Only for close-ups: below about 2 pixels per layer, the lines turn into moiré. |
+| `--dof F` | macro only | Depth of field at f-stop F, focused on `--center` |
 | Lights | key 18, fill 4, rim 10 | Power scales with scene size, see `area_light()` |
