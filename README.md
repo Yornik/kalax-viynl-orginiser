@@ -3,8 +3,11 @@
 A way to organise a vinyl collection by letter in an IKEA KALLAX shelf.
 
 These are 3D-printable letter dividers that stand between your LP records.
-Each divider has a **flag** that sticks out past the record spines at the
+Each divider has a **tab** that sticks out past the record spines at the
 front, so you can find "A", "B", "C" and so on at a glance.
+
+**On Printables:** [Where's My Bowie? – A–Z Record Dividers for KALLAX](https://www.printables.com/model/1953896-wheres-my-bowie-a-z-record-dividers-for-kallax).
+Post your makes and comments there.
 
 ![Two dividers in a KALLAX cube, bent tabs](images/standard-in-kallax-bent-tab.png)
 
@@ -92,6 +95,9 @@ Every change to the model on `main` automatically builds a new
 [release](../../releases/latest) with ready-to-slice zips: one per size and
 tab style, the OpenSCAD source, and one with everything. The zips have no
 subfolders, and every file name is unique.
+
+The same files are also on
+[Printables](https://www.printables.com/model/1953896-wheres-my-bowie-a-z-record-dividers-for-kallax).
 
 ## Make your own
 
