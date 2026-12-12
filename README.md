@@ -111,7 +111,8 @@ Useful settings:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `letter` | `A` | Text on the flag. One letter works best; `0-9` or `XYZ` also fit. |
+| `letter` | `A` | Text on the flag. One letter works best; `0-9` or `XYZ` also fit. The text is sized to fit the flag: all ordinary letters get the same height, and wide labels (W, `0-9`) are first narrowed a little, then made smaller, so they never run off the flag. |
+| `max_squeeze` | 0.78 | How far a wide label may be narrowed before it is made smaller (1 = never narrow) |
 | `font` | Liberation Sans Bold | Any font installed on your computer |
 | `size_preset` | `standard` | `standard`, `large_350` or `custom` |
 | `flag_style` | `front` | `front` or `straight` |

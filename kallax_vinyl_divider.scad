@@ -158,8 +158,36 @@ module plate_2d() {
     }
 }
 
-module letter_2d(h, txt = letter) {
-    text(txt, size = h, font = font, halign = "center", valign = "center");
+// ---- text that fits in a box -----------------------------------------------
+// OpenSCAD 2021 cannot measure text, so the width is estimated from the
+// glyph widths of Liberation Sans Bold at size 10 (measured). Other fonts
+// are close enough for most letters; check wide labels in the preview.
+_glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- #&";
+_glyph_w = [9.32, 8.47, 9.08, 8.52, 7.79, 7.05, 9.37, 8.16, 2.00, 6.56,
+            8.97, 7.13, 9.71, 8.16, 9.65, 7.86, 9.65, 8.82, 8.32, 8.18,
+            8.35, 9.07, 13.08, 9.02, 8.80, 7.67,
+            6.7, 6.5, 6.7, 6.7, 6.7, 6.7, 6.7, 6.7, 6.7, 6.7,
+            3.53, 2.8, 7.0, 9.0];
+_cap_h = 9.83;   // glyph height at size 10, round letters included
+_gap = 0.93;     // space between glyphs at size 10
+
+function _char_w(c) = let(i = search(c, _glyphs)) len(i) == 1 ? _glyph_w[i[0]] : 9.8;
+function _text_w(t, i = 0) =
+    i >= len(t) ? 0 : _char_w(t[i]) + (i > 0 ? _gap : 0) + _text_w(t, i + 1);
+
+// Text centred on the origin, as large as possible but at most wmax wide and
+// hmax high (mm). All ordinary single letters get the same height, so a set
+// of dividers looks even. A label that is too wide at that height (W, "0-9")
+// is first narrowed, by at most max_squeeze, and only then made smaller.
+max_squeeze = 0.78;
+module fitted_text_2d(txt, wmax, hmax) {
+    w = _text_w(txt);
+    // the size an ordinary letter gets: as if it were as wide as "M"
+    k0 = min(hmax / _cap_h, wmax / (1.05 * _char_w("M")));
+    squeeze = max(max_squeeze, min(1, wmax / (1.05 * w * k0)));
+    k = min(k0, wmax / (1.05 * w * squeeze));
+    scale([squeeze, 1])
+        text(txt, size = 10 * k, font = font, halign = "center", valign = "center");
 }
 
 // Extrudes a 2D shape to height h with a 45 degree chamfer of size c on the
@@ -197,7 +225,8 @@ module plate(txt = letter) {
                        flag_y0 + flag_height / 2,
                        plate_thickness - min(0.6, plate_thickness / 2)])
                 linear_extrude(plate_thickness)
-                    letter_2d(flag_height * 0.6, txt);
+                    // stays inside the solid strip between window and flag
+                    fitted_text_2d(txt, flag_height - 6, flag_height * 0.6);
     }
 }
 
@@ -231,16 +260,16 @@ module flag_letter(txt = letter) {
                flag_width / 2])
         rotate([0, 90, 0])
             linear_extrude(letter_depth + eps)
-                resize([0, flag_height * letter_scale], auto = true)
-                    letter_2d(10, txt);
+                // 2 mm margin to each side edge of the face
+                fitted_text_2d(txt, flag_width - 4, flag_height * letter_scale);
 }
 
 // ---- "straight" flag: a flat tab in the plane of the plate ---------------
 
 module straight_letter_2d(txt) {
     translate([plate_depth + straight_reach / 2, flag_y0 + flag_height / 2])
-        resize([0, min(flag_height, straight_reach) * letter_scale], auto = true)
-            letter_2d(10, txt);
+        // 3 mm margin to the front and back of the tab
+        fitted_text_2d(txt, straight_reach - 6, min(flag_height, straight_reach) * letter_scale);
 }
 
 module straight_flag(txt) {
