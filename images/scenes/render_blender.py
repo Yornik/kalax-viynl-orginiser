@@ -57,7 +57,7 @@ MATERIALS = {
     "orange_dark": ((0.70, 0.10, 0.006), 0.50, 0.0),
     "black": ((0.012, 0.012, 0.014), 0.45, 0.0),
     "black_dark": ((0.008, 0.008, 0.009), 0.50, 0.0),
-    # second-colour letters on "straight" tabs
+    # second-colour letters on side tabs
     "letter_black": ((0.012, 0.012, 0.014), 0.45, 0.0),
     "letter_orange": ((0.95, 0.145, 0.009), 0.45, 0.0),
     # more divider colours for the cover: like plain PLA, not neon

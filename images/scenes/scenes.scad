@@ -64,12 +64,12 @@ module records(n, first = 0, prefix = "rec") {
                 sleeve(t[i], 314 + dh[i]);
 }
 
-// A finished divider. "straight" flags are shown printed in two colours: the
+// A finished divider. Side tabs are shown printed in two colours: the
 // raised letter on top of the tab (everything above the plate) is a second
 // part, as after a filament change at z = plate_thickness.
 module divider_parts(txt, body, letter_part = "letter_black") {
     cut = plate_thickness + 0.001;
-    if (flag_style == "straight") {
+    if (style == "side") {
         if (show(body))
             intersection() {
                 divider(txt);
@@ -106,17 +106,17 @@ if (scene == "bed") {
 
 if (scene == "printing") {
     // print "in progress": layers up to cut_z, as alternating 0.2 mm bands.
-    // "straight" style: everything above the plate is the letter, shown in a
+    // side tab: everything above the plate is the letter, shown in a
     // second colour (galaxy black) as after a filament change.
-    straight = flag_style == "straight";
+    side_style = style == "side";
     layer = 0.2;
-    cut_z = straight ? plate_thickness + letter_depth * 0.6 : 18;
-    nozzle = straight
-        ? [plate_depth + straight_reach / 2 + 3, flag_y0 + flag_height / 2 + 2]
+    cut_z = side_style ? plate_thickness + letter_depth * 0.6 : 18;
+    nozzle = side_style
+        ? [plate_depth + side_reach / 2 + 3, flag_y0 + flag_height / 2 + 2]
         : [face_x0 + 1, flag_y0 + flag_height * 0.55];
     bed_plate();
     for (i = [0 : round(cut_z / layer) - 1])
-        if (show(straight && i * layer >= plate_thickness - eps
+        if (show(side_style && i * layer >= plate_thickness - eps
                  ? (i % 2 == 0 ? "black" : "black_dark")
                  : (i % 2 == 0 ? "orange" : "orange_dark")))
             intersection() {
@@ -152,7 +152,7 @@ if (scene == "shelf") {
 if (scene == "cover") {
     // Printables cover: the cube with 6 groups of dark sleeves and 5 dividers
     // A to E in between, each divider its own colour (its own part). The
-    // "front" flag face reaches 30 mm sideways (flag_width), so the groups
+    // face of a bent tab reaches 30 mm sideways (flag_width), so the groups
     // are wider than that and no flag hides another.
     d = kx_d;
     kallax_cube();

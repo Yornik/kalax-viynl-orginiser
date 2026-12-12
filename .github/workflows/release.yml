@@ -1,0 +1,74 @@
+# Build all 3MF files from the OpenSCAD source and publish them as a GitHub
+# Release with the flat zips.
+#
+# Runs when the model or the build scripts change on main, or by hand
+# (Actions > Release > Run workflow).
+#
+# License: CC BY-NC-SA 4.0. AI-generated, see README.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - kallax_vinyl_divider.scad
+      - export_3mf.sh
+      - make_release_zips.sh
+      - LICENSE
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OpenSCAD and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openscad fonts-liberation zip unzip
+          openscad --version
+
+      - name: Export all 3MF files
+        run: OUT=build/3mf ./export_3mf.sh
+
+      - name: Build release zips
+        run: ./make_release_zips.sh build/3mf dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
+          short=$(git rev-parse --short HEAD)
+          cat > notes.md <<EOF
+          Letter dividers for a vinyl collection in an IKEA KALLAX, built from
+          commit ${short}.
+
+          | File | Contents |
+          |---|---|
+          | \`standard-220mm-bed_side-tab.zip\` | A–Z + 0-9, side tab, for 220 mm beds and up |
+          | \`standard-220mm-bed_bent-tab.zip\` | A–Z + 0-9, bent tab, for 220 mm beds and up |
+          | \`large-350mm-bed_side-tab.zip\` | A–Z + 0-9, side tab, LP height, for 350 mm beds |
+          | \`large-350mm-bed_bent-tab.zip\` | A–Z + 0-9, bent tab, LP height, for 350 mm beds |
+          | \`openscad-source.zip\` | OpenSCAD source and scripts, to make your own |
+          | \`everything.zip\` | All of the above in one flat zip |
+
+          The code and documentation are AI-generated (see README.md). No
+          warranty, use at your own risk. Not affiliated with IKEA.
+
+          License: CC BY-NC-SA 4.0.
+          EOF
+          gh release create "$tag" dist/*.zip \
+            --title "Where's My Bowie? ${tag}" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA"
