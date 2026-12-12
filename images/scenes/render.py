@@ -81,6 +81,13 @@ def shots(preset):
     return out
 
 
+# Title on the main cover (add_label.py --title / --subtitle)
+COVER_TITLES = {
+    "printables-cover-straight": ("Where's My Bowie?",
+                                  "A\u2013Z record dividers for IKEA KALLAX"),
+}
+
+
 def covers():
     """Printables cover pictures: (name, preset, flag_style, scene, camera)."""
     c = CENTRES["standard"]
@@ -189,7 +196,10 @@ def main():
             # separate step: the disclosure label, drawn with Pillow
             subprocess.run([sys.executable, os.path.join(HERE, "add_label.py"),
                             os.path.join(OUT, f"{name}-clean.png"),
-                            os.path.join(OUT, f"{name}.png")], check=True)
+                            os.path.join(OUT, f"{name}.png"),
+                            *(["--title", COVER_TITLES[name][0],
+                               "--subtitle", COVER_TITLES[name][1]]
+                              if name in COVER_TITLES else [])], check=True)
 
     if not a.keep_build:
         shutil.rmtree(BUILD, ignore_errors=True)
