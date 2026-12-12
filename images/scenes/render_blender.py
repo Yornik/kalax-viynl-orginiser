@@ -46,9 +46,9 @@ a = ap.parse_args(argv)
 
 # Parts that are 3D-printed get the PLA material below.
 PLA = {"orange", "orange_dark", "black", "black_dark",
-       "blue", "green", "yellow", "red"}
+       "blue", "green", "yellow", "red", "letter_black", "letter_orange"}
 # Galaxy-black PLA: black with small glittering flakes.
-GALAXY = {"black", "black_dark"}
+GALAXY = {"black", "black_dark", "letter_black"}
 
 MATERIALS = {
     # name: (base colour, roughness, metallic)
@@ -57,20 +57,30 @@ MATERIALS = {
     "orange_dark": ((0.70, 0.10, 0.006), 0.50, 0.0),
     "black": ((0.012, 0.012, 0.014), 0.45, 0.0),
     "black_dark": ((0.008, 0.008, 0.009), 0.50, 0.0),
+    # second-colour letters on "straight" tabs
+    "letter_black": ((0.012, 0.012, 0.014), 0.45, 0.0),
+    "letter_orange": ((0.95, 0.145, 0.009), 0.45, 0.0),
     # more divider colours for the cover: like plain PLA, not neon
     "blue": ((0.02, 0.17, 0.72), 0.45, 0.0),
     "green": ((0.10, 0.55, 0.15), 0.45, 0.0),
     "yellow": ((0.95, 0.70, 0.05), 0.45, 0.0),
     "red": ((0.80, 0.08, 0.06), 0.45, 0.0),
     "bed": ((0.02, 0.02, 0.025), 0.4, 0.0),
-    # LP sleeves: muted mid tones, so both orange and black flags stand out
-    "rec0": ((0.30, 0.29, 0.26), 0.6, 0.0),
-    "rec1": ((0.24, 0.26, 0.28), 0.6, 0.0),
-    "rec2": ((0.28, 0.24, 0.22), 0.6, 0.0),
-    # dark, muted sleeves for the cover, so the coloured flags pop
-    "drec0": ((0.045, 0.045, 0.048), 0.6, 0.0),
-    "drec1": ((0.07, 0.065, 0.06), 0.6, 0.0),
-    "drec2": ((0.05, 0.055, 0.065), 0.6, 0.0),
+    # LP sleeves (spines): colours of real record sleeves, a bit faded.
+    # Rough ones are plain cardboard, smoother ones laminated sleeves.
+    "rec0": ((0.55, 0.50, 0.40), 0.75, 0.0),   # cream / off-white
+    "rec1": ((0.035, 0.035, 0.037), 0.35, 0.0), # black, laminated
+    "rec2": ((0.30, 0.07, 0.05), 0.6, 0.0),    # faded red
+    "rec3": ((0.05, 0.09, 0.20), 0.45, 0.0),   # navy
+    "rec4": ((0.42, 0.30, 0.09), 0.7, 0.0),    # mustard
+    "rec5": ((0.30, 0.30, 0.29), 0.65, 0.0),   # grey
+    # the same, much darker, for the cover: the coloured flags must pop
+    "drec0": ((0.17, 0.155, 0.13), 0.75, 0.0),
+    "drec1": ((0.025, 0.025, 0.027), 0.35, 0.0),
+    "drec2": ((0.09, 0.025, 0.02), 0.6, 0.0),
+    "drec3": ((0.02, 0.03, 0.065), 0.45, 0.0),
+    "drec4": ((0.12, 0.085, 0.03), 0.7, 0.0),
+    "drec5": ((0.07, 0.07, 0.068), 0.65, 0.0),
     "white": ((0.85, 0.85, 0.83), 0.55, 0.0),
     "brass": ((0.80, 0.60, 0.20), 0.25, 1.0),
     "steel": ((0.60, 0.60, 0.62), 0.30, 1.0),
@@ -171,6 +181,63 @@ def add_flakes(m, bsdf, cell_mm=0.12, share=0.025):
     nt.links.new(rough.outputs[0], bsdf.inputs["Roughness"])
 
 
+def add_sleeve_variation(m, bsdf, base):
+    """Every LP sleeve its own shade, and on about 60 % of them a thin plain
+    "title" line on the spine (no text). Each sleeve is its own object (see
+    the import below), so Object Info > Random differs per sleeve."""
+    nt = m.node_tree
+    N = nt.nodes.new
+    L = nt.links.new
+
+    def math(op, x, y=None):
+        n = N("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((x, y)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L(v, n.inputs[i])
+        return n.outputs[0]
+
+    rnd = N("ShaderNodeObjectInfo").outputs["Random"]
+    r2 = math("FRACT", math("MULTIPLY", rnd, 7.13))
+    r3 = math("FRACT", math("MULTIPLY", rnd, 13.71))
+    r4 = math("FRACT", math("MULTIPLY", rnd, 29.37))
+    hsv = N("ShaderNodeHueSaturation")
+    hsv.inputs["Color"].default_value = (*base, 1)
+    L(math("ADD", math("MULTIPLY", rnd, 0.08), 0.46), hsv.inputs["Hue"])
+    L(math("ADD", math("MULTIPLY", r2, 0.6), 0.7), hsv.inputs["Saturation"])
+    L(math("ADD", math("MULTIPLY", r3, 0.8), 0.6), hsv.inputs["Value"])
+
+    # title line: middle third of the spine, random height and length,
+    # only on the spine face (+x)
+    gen = N("ShaderNodeTexCoord").outputs["Generated"]
+    sep = N("ShaderNodeSeparateXYZ")
+    L(gen, sep.inputs[0])
+    nrm = N("ShaderNodeSeparateXYZ")
+    L(N("ShaderNodeNewGeometry").outputs["Normal"], nrm.inputs[0])
+    across = math("LESS_THAN", math("ABSOLUTE", math("SUBTRACT", sep.outputs["Y"], 0.5)), 0.12)
+    z0 = math("ADD", math("MULTIPLY", r2, 0.45), 0.2)
+    z1 = math("ADD", z0, math("ADD", math("MULTIPLY", r3, 0.18), 0.08))
+    along = math("MULTIPLY", math("GREATER_THAN", sep.outputs["Z"], z0),
+                 math("LESS_THAN", sep.outputs["Z"], z1))
+    mask = math("MULTIPLY", math("MULTIPLY", across, along),
+                math("MULTIPLY", math("GREATER_THAN", nrm.outputs["X"], 0.9),
+                     math("LESS_THAN", r4, 0.6)))
+    light = sum(base) / 3 < 0.2
+    mix = N("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    L(mask, mix.inputs["Factor"])
+    L(hsv.outputs["Color"], mix.inputs["A"])
+    # a print colour near the sleeve's own: lighter on dark sleeves, darker
+    # on light ones, never bright
+    mix.inputs["B"].default_value = ((*[min(0.32, c * 2.5 + 0.07) for c in base], 1)
+                                     if light else (*[c * 0.35 for c in base], 1))
+    L(mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+
 def material(name):
     col, rough, metal = MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.5, 0.0))
     m = bpy.data.materials.new(name)
@@ -195,6 +262,8 @@ def material(name):
             add_flakes(m, bsdf)
         if a.layers:
             add_layer_lines(m, bsdf, a.layers, a.layer_height)
+    if name.startswith(("rec", "drec")):
+        add_sleeve_variation(m, bsdf, col)
     return m
 
 
@@ -211,7 +280,15 @@ for path in a.stls:
     for p in ob.data.polygons:
         # round metal parts (nozzle, heater): smooth sides, flat caps
         p.use_smooth = key in ("brass", "steel") and abs(p.normal.z) < 0.99
-    objs.append(ob)
+    if key.startswith(("rec", "drec")):
+        # one object per sleeve, so each gets its own random shade
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.separate(type="LOOSE")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        objs.extend(bpy.context.selected_objects)
+    else:
+        objs.append(ob)
 
 lo = Vector((min(min((o.matrix_world @ Vector(c)).x for c in o.bound_box) for o in objs),
              min(min((o.matrix_world @ Vector(c)).y for c in o.bound_box) for o in objs),

@@ -90,6 +90,12 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 
 | `printables-cover.png` / `printables-cover-straight.png` | Printables cover (and an alternative): one KALLAX cube with dark LP sleeves and 5 dividers A to E in orange, blue, green, yellow and red, as a plain living-room product photo, 2400 x 1800, with the disclosure label "3D render · Design made with AI assistance". The `-clean.png` files are the same renders without the label. |
 
+All `straight` flags are shown printed in two colours: the raised letter on
+top of the tab is a separate part (galaxy black, or orange on the galaxy-black
+divider), as after a filament change at the top of the plate. LP sleeves are
+1 to 4 LPs thick (about 3 to 10.5 mm), stand a little uneven, and each one
+gets its own shade and sometimes a thin plain print line on the spine.
+
 `*` is `standard` and `large_350`. With the macro (`standard` only: the flag is the same in both sizes), that makes 13 pictures in all.
 
 ## Settings worth knowing (render_blender.py)

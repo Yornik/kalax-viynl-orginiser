@@ -22,11 +22,67 @@ module bed_plate() {
             cube([bed[0], bed[1], 1.5]);
 }
 
+// ---- LP sleeves -----------------------------------------------------------
+// Real record shelves are not uniform: most sleeves hold 1 LP (spine about
+// 3 mm), some are 2-LP gatefolds (about 5.5 mm), a few hold 3 LPs, and the
+// odd 4-LP set is a thick box. They stand a little in or out, vary slightly
+// in height, and the spine is a soft fold, not a sharp edge. All "random"
+// values come from rands() with fixed seeds, so every render is the same.
+rec_colours = 6;  // material groups prefix0 .. prefix5
+
+function cumsum(v, i = 0, acc = 0) =
+    i == len(v) ? [acc] : concat([acc], cumsum(v, i + 1, acc + v[i]));
+
+// number of discs from a random value in [0, 1)
+function discs(r) = r < 0.65 ? 1 : r < 0.90 ? 2 : r < 0.97 ? 3 : 4;
+
+module sleeve(t, h, b = 0.8) {
+    // 314 mm deep (x), t thick (y), h high (z); bevelled spine at the front
+    hull() {
+        cube([314 - b, t, h]);
+        translate([0, b * 0.6, 0]) cube([314, max(0.1, t - 1.2 * b), h - b * 0.5]);
+    }
+}
+
 module records(n, first = 0, prefix = "rec") {
-    // LP sleeves: about 314 mm square and 3 mm thick each
-    for (i = [0 : n - 1])
-        if (show(str(prefix, (first + i) % 3)))
-            translate([0, i * 3.2, 0]) cube([314, 3, 314]);
+    // fills a row n * 3.2 mm wide (the old fixed pitch, so the dividers keep
+    // their places) with sleeves of 1 to 4 LPs and small gaps
+    width = n * 3.2;
+    seed = 7 + first * 131;
+    r = rands(0, 1, 40, seed);
+    t = [for (i = [0 : 39]) 0.6 + 2.45 * discs(r[i])
+                            + rands(-0.3, 0.3, 1, seed + 1000 + i)[0]];
+    c = cumsum(t);
+    k = max([for (i = [1 : 40]) if (c[i] <= width - 0.2 * i) i]);
+    gap = (width - c[k]) / k;
+    dx = rands(-4, 3, k, seed + 2);     // stands a little in or out
+    dh = rands(-3, 0.5, k, seed + 3);   // small height differences
+    col = rands(0, rec_colours, k, seed + 4);
+    for (i = [0 : k - 1])
+        if (show(str(prefix, floor(col[i]) % rec_colours)))
+            translate([dx[i], c[i] + i * gap + gap / 2, 0])
+                sleeve(t[i], 314 + dh[i]);
+}
+
+// A finished divider. "straight" flags are shown printed in two colours: the
+// raised letter on top of the tab (everything above the plate) is a second
+// part, as after a filament change at z = plate_thickness.
+module divider_parts(txt, body, letter_part = "letter_black") {
+    cut = plate_thickness + 0.001;
+    if (flag_style == "straight") {
+        if (show(body))
+            intersection() {
+                divider(txt);
+                translate([-10, -10, -10]) cube([500, 500, 10 + cut]);
+            }
+        if (show(letter_part))
+            intersection() {
+                divider(txt);
+                translate([-10, -10, cut]) cube([500, 500, 50]);
+            }
+    } else if (show(body)) {
+        divider(txt);
+    }
 }
 
 // one IKEA KALLAX style cube: about 335 x 335 inside, 390 deep, 15 mm boards
@@ -78,7 +134,7 @@ if (scene == "printing") {
 }
 
 if (scene == "standing") {
-    if (show("orange")) rotate([90, 0, 0]) divider("B");
+    rotate([90, 0, 0]) divider_parts("B", "orange");
 }
 
 if (scene == "shelf") {
@@ -87,9 +143,9 @@ if (scene == "shelf") {
     off = d - 314 - 20;          // sleeves 20 mm back from the front edge
     dx = off + 314 - plate_depth; // divider front lines up with the sleeves
     translate([off, 5, 0]) records(30, 0);
-    translate([dx, 5 + 30 * 3.2 + 2.2, 0]) if (show("orange")) rotate([90, 0, 0]) divider("A");
+    translate([dx, 5 + 30 * 3.2 + 2.2, 0]) rotate([90, 0, 0]) divider_parts("A", "orange");
     translate([off, 5 + 30 * 3.2 + 3, 0]) records(25, 1);
-    translate([dx, 5 + 55 * 3.2 + 5.2, 0]) if (show("black")) rotate([90, 0, 0]) divider("B");
+    translate([dx, 5 + 55 * 3.2 + 5.2, 0]) rotate([90, 0, 0]) divider_parts("B", "black", "letter_orange");
     translate([off, 5 + 55 * 3.2 + 6, 0]) records(40, 2);
 }
 
@@ -111,5 +167,5 @@ if (scene == "cover") {
         translate([off, y0 + g * pitch, 0]) records(n, g, "drec");
     for (i = [0 : 4])
         translate([dx, y0 + i * pitch + n * 3.2 + 2.2, 0])
-            if (show(colours[i])) rotate([90, 0, 0]) divider(letters[i]);
+            rotate([90, 0, 0]) divider_parts(letters[i], colours[i]);
 }

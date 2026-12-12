@@ -34,8 +34,8 @@ OUT = os.path.dirname(HERE)  # images/
 BUILD = os.path.join(HERE, "build")
 
 PARTS = ["orange", "orange_dark", "black", "black_dark", "blue", "green",
-         "yellow", "red", "bed", "rec0", "rec1", "rec2", "drec0", "drec1",
-         "drec2", "white", "brass", "steel", "dark"]
+         "yellow", "red", "letter_black", "letter_orange", "bed",
+         *[f"rec{i}" for i in range(6)], *[f"drec{i}" for i in range(6)], "white", "brass", "steel", "dark"]
 
 # Flag centres in mm, from kallax_vinyl_divider.scad:
 #   fx = plate_depth + flag_reach            (front face)
