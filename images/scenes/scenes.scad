@@ -37,7 +37,7 @@ if (scene == "bed") {
 if (scene == "printing") {
     // print "in progress": layers up to cut_z, as alternating 0.2 mm bands.
     // "straight" style: everything above the plate is the letter, shown in a
-    // second colour as after a filament change.
+    // second colour (galaxy black) as after a filament change.
     straight = flag_style == "straight";
     layer = 0.2;
     cut_z = straight ? plate_thickness + letter_depth * 0.6 : 18;
@@ -47,7 +47,7 @@ if (scene == "printing") {
     bed_plate();
     for (i = [0 : round(cut_z / layer) - 1])
         if (show(straight && i * layer >= plate_thickness - eps
-                 ? (i % 2 == 0 ? "white" : "white_dark")
+                 ? (i % 2 == 0 ? "black" : "black_dark")
                  : (i % 2 == 0 ? "orange" : "orange_dark")))
             intersection() {
                 divider("A");
@@ -57,8 +57,8 @@ if (scene == "printing") {
                 translate([-10, -10, i * layer + 0.001]) cube([400, 400, layer - 0.001]);
             }
     translate([nozzle[0], nozzle[1], cut_z + 0.2]) {
-        if (show("brass")) cylinder(h = 6, r1 = 0.4, r2 = 4, $fn = 32);
-        if (show("steel")) translate([0, 0, 6]) cylinder(h = 14, r = 8, $fn = 32);
+        if (show("brass")) cylinder(h = 6, r1 = 0.4, r2 = 4, $fn = 96);
+        if (show("steel")) translate([0, 0, 6]) cylinder(h = 14, r = 8, $fn = 96);
         if (show("dark")) translate([-20, -20, 20]) cube([40, 40, 30]);
     }
 }
@@ -82,6 +82,6 @@ if (scene == "shelf") {
     translate([off, 5, 0]) records(30, 0);
     translate([dx, 5 + 30 * 3.2 + 2.2, 0]) if (show("orange")) rotate([90, 0, 0]) divider("A");
     translate([off, 5 + 30 * 3.2 + 3, 0]) records(25, 1);
-    translate([dx, 5 + 55 * 3.2 + 5.2, 0]) if (show("blue")) rotate([90, 0, 0]) divider("B");
+    translate([dx, 5 + 55 * 3.2 + 5.2, 0]) if (show("black")) rotate([90, 0, 0]) divider("B");
     translate([off, 5 + 55 * 3.2 + 6, 0]) records(40, 2);
 }

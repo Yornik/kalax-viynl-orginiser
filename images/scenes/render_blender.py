@@ -39,19 +39,23 @@ ap.add_argument("stls", nargs="+")
 a = ap.parse_args(argv)
 
 # Parts that are 3D-printed get the PLA material below.
-PLA = {"orange", "orange_dark", "blue", "white", "white_dark"}
+PLA = {"orange", "orange_dark", "black", "black_dark"}
+# Galaxy-black PLA: black with small glittering flakes.
+GALAXY = {"black", "black_dark"}
 
 MATERIALS = {
     # name: (base colour, roughness, metallic)
-    "orange": ((0.90, 0.30, 0.05), 0.45, 0.0),
-    "orange_dark": ((0.70, 0.20, 0.03), 0.50, 0.0),
-    "blue": ((0.05, 0.30, 0.85), 0.45, 0.0),
+    # Prusament-like "Prusa Orange" (about sRGB #F96A18) and "Galaxy Black"
+    "orange": ((0.95, 0.145, 0.009), 0.45, 0.0),
+    "orange_dark": ((0.70, 0.10, 0.006), 0.50, 0.0),
+    "black": ((0.012, 0.012, 0.014), 0.45, 0.0),
+    "black_dark": ((0.008, 0.008, 0.009), 0.50, 0.0),
     "bed": ((0.02, 0.02, 0.025), 0.4, 0.0),
-    "rec0": ((0.03, 0.03, 0.03), 0.6, 0.0),
-    "rec1": ((0.35, 0.16, 0.07), 0.6, 0.0),
-    "rec2": ((0.10, 0.20, 0.33), 0.6, 0.0),
+    # LP sleeves: muted mid tones, so both orange and black flags stand out
+    "rec0": ((0.30, 0.29, 0.26), 0.6, 0.0),
+    "rec1": ((0.24, 0.26, 0.28), 0.6, 0.0),
+    "rec2": ((0.28, 0.24, 0.22), 0.6, 0.0),
     "white": ((0.85, 0.85, 0.83), 0.55, 0.0),
-    "white_dark": ((0.72, 0.72, 0.70), 0.55, 0.0),
     "brass": ((0.80, 0.60, 0.20), 0.25, 1.0),
     "steel": ((0.60, 0.60, 0.62), 0.30, 1.0),
     "dark": ((0.05, 0.05, 0.05), 0.5, 0.0),
@@ -97,6 +101,60 @@ def add_layer_lines(m, bsdf, axis, layer_mm):
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
+def add_flakes(m, bsdf, cell_mm=0.12, share=0.025):
+    """Glitter for galaxy-black PLA: a small share of tiny Voronoi cells become
+    bright metallic flakes, each tilted a little differently so they sparkle
+    at different angles."""
+    nt = m.node_tree
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 1 / (cell_mm * 0.001)  # scene is in metres
+    nt.links.new(geo.outputs["Position"], vor.inputs["Vector"])
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(vor.outputs["Color"], sep.inputs[0])
+    mask = nt.nodes.new("ShaderNodeMath")
+    mask.operation = "GREATER_THAN"
+    mask.inputs[1].default_value = 1 - share
+    nt.links.new(sep.outputs[0], mask.inputs[0])
+    col = nt.nodes.new("ShaderNodeMix")
+    col.data_type = "RGBA"
+    col.inputs["A"].default_value = bsdf.inputs["Base Color"].default_value
+    col.inputs["B"].default_value = (0.75, 0.75, 0.80, 1)
+    nt.links.new(mask.outputs[0], col.inputs["Factor"])
+    nt.links.new(col.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(mask.outputs[0], bsdf.inputs["Metallic"])
+    # tilt: normal + (random cell colour - 0.5) * 0.6, only on flakes
+    off = nt.nodes.new("ShaderNodeVectorMath")
+    off.operation = "SUBTRACT"
+    off.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(vor.outputs["Color"], off.inputs[0])
+    sc = nt.nodes.new("ShaderNodeVectorMath")
+    sc.operation = "MULTIPLY"
+    nt.links.new(off.outputs[0], sc.inputs[0])
+    amt = nt.nodes.new("ShaderNodeMath")
+    amt.operation = "MULTIPLY"
+    amt.inputs[1].default_value = 0.6
+    nt.links.new(mask.outputs[0], amt.inputs[0])
+    cmb = nt.nodes.new("ShaderNodeCombineXYZ")
+    for i in range(3):
+        nt.links.new(amt.outputs[0], cmb.inputs[i])
+    nt.links.new(cmb.outputs[0], sc.inputs[1])
+    add = nt.nodes.new("ShaderNodeVectorMath")
+    add.operation = "ADD"
+    nt.links.new(geo.outputs["Normal"], add.inputs[0])
+    nt.links.new(sc.outputs[0], add.inputs[1])
+    nrm = nt.nodes.new("ShaderNodeVectorMath")
+    nrm.operation = "NORMALIZE"
+    nt.links.new(add.outputs[0], nrm.inputs[0])
+    nt.links.new(nrm.outputs[0], bsdf.inputs["Normal"])
+    rough = nt.nodes.new("ShaderNodeMath")
+    rough.operation = "MULTIPLY_ADD"  # flakes: roughness 0.15, rest unchanged
+    rough.inputs[1].default_value = 0.15 - bsdf.inputs["Roughness"].default_value
+    rough.inputs[2].default_value = bsdf.inputs["Roughness"].default_value
+    nt.links.new(mask.outputs[0], rough.inputs[0])
+    nt.links.new(rough.outputs[0], bsdf.inputs["Roughness"])
+
+
 def material(name):
     col, rough, metal = MATERIALS.get(name, ((0.7, 0.7, 0.7), 0.5, 0.0))
     m = bpy.data.materials.new(name)
@@ -109,13 +167,16 @@ def material(name):
         # PLA: satin, a bit glossier than generic plastic, IOR about 1.46,
         # a thin glossy "skin" and a little light scattering inside, which
         # makes thin edges glow slightly like a real print.
-        bsdf.inputs["Roughness"].default_value = 0.32
+        bsdf.inputs["Roughness"].default_value = 0.38
         set_input(bsdf, ["IOR"], 1.46)
-        set_input(bsdf, ["Coat Weight", "Clearcoat"], 0.15)
+        set_input(bsdf, ["Coat Weight", "Clearcoat"], 0.08)
         set_input(bsdf, ["Coat Roughness", "Clearcoat Roughness"], 0.25)
         set_input(bsdf, ["Subsurface Weight", "Subsurface"], 0.15)
         set_input(bsdf, ["Subsurface Radius"], (1.0, 0.45, 0.25))
         set_input(bsdf, ["Subsurface Scale"], 0.0008)  # about 1 mm, in metres
+        if name in GALAXY:
+            set_input(bsdf, ["Subsurface Weight", "Subsurface"], 0.0)
+            add_flakes(m, bsdf)
         if a.layers:
             add_layer_lines(m, bsdf, a.layers, a.layer_height)
     return m
@@ -132,7 +193,8 @@ for path in a.stls:
     ob.data.materials.append(material(key))
     # flat faces but smooth-ish shading on curves
     for p in ob.data.polygons:
-        p.use_smooth = False
+        # round metal parts (nozzle, heater): smooth sides, flat caps
+        p.use_smooth = key in ("brass", "steel") and abs(p.normal.z) < 0.99
     objs.append(ob)
 
 lo = Vector((min(min((o.matrix_world @ Vector(c)).x for c in o.bound_box) for o in objs),
@@ -159,7 +221,7 @@ scene.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
 bg.inputs["Color"].default_value = (0.80, 0.82, 0.86, 1)
-bg.inputs["Strength"].default_value = 0.2
+bg.inputs["Strength"].default_value = 0.15
 
 # --- lights: key (soft shadows), fill, rim ---------------------------------
 center = Vector(a.center) * 0.001 if a.center else (lo + hi) / 2
@@ -176,7 +238,7 @@ def area_light(name, offset, power, sz):
 
 
 area_light("key", (1.2, -0.8, 1.6), 18, 0.5)
-area_light("fill", (-0.6, -1.4, 0.6), 4, 1.2)
+area_light("fill", (-0.6, -1.4, 0.6), 2.5, 1.2)
 area_light("rim", (-1.0, 1.2, 1.2), 10, 0.5)
 
 # --- camera -----------------------------------------------------------------

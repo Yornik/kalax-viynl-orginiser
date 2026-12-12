@@ -11,6 +11,9 @@ machine without a GPU. Render the final ones on a PC with a decent GPU.
   older versions do not support those cards. The official build has OptiX and
   the OpenImageDenoise denoiser.
 - **OpenSCAD** 2021.01 or newer from [openscad.org](https://openscad.org/downloads.html).
+  A recent nightly build is much faster (Manifold backend); `render.py` prefers
+  `C:\Program Files\OpenSCAD (Nightly)` when both are installed. It exports
+  all STLs in parallel, then renders the pictures one by one on the GPU.
 - **Python 3.8+**.
 - **Git**, and this repository cloned with the branch checked out:
 
@@ -78,10 +81,10 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 | File | Should show |
 |---|---|
 | `*-print-bed.png` | The divider lying flat on a dark print bed, with the front flag face standing up at the front edge |
-| `*-printing-2colour.png` | Close-up of a `straight` tab mid-print: orange plate layers with a white letter half printed on top (after the filament change), with a nozzle above it |
+| `*-printing-2colour.png` | Close-up of a `straight` tab mid-print: orange plate layers with a galaxy-black letter half printed on top (after the filament change), with a nozzle above it |
 | `*-front-flag.png` | The `front` flag: an L-shaped face with a raised "B" and the 45° gusset behind it. The letter must be readable. |
 | `*-straight-flag.png` | The `straight` tab sticking forward out of the plate, with a readable letter on its side |
-| `*-in-kallax-front.png` / `*-in-kallax-straight.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, blue B) and their flags visible at the front |
+| `*-in-kallax-front.png` / `*-in-kallax-straight.png` | A white KALLAX-like cube full of LP sleeves, with two dividers (orange A, galaxy-black B) and their flags visible at the front |
 
 | `standard-front-flag-macro.png` | Macro of the finished `front` flag (about 65 mm wide), with 0.2 mm layer lines running vertically across the face and the letter, and shallow depth of field |
 
@@ -96,6 +99,7 @@ images/scenes/render_blender.py renders them in Blender Cycles).
 | `--exposure` | -1.0 | Darker or lighter overall |
 | `--view` | `Standard` | `AgX` gives softer highlights but less saturated orange |
 | PLA material | parts in `PLA` | Satin, IOR 1.46, thin coat, a little subsurface scattering, in `material()` |
+| Colours | `MATERIALS` | Made to look like Prusament "Prusa Orange" and "Galaxy Black" (black with glitter flakes, `add_flakes()`) |
 | `--layers x/y/z` | macro only | 0.2 mm layer-line bump along that world axis. Only for close-ups: below about 2 pixels per layer, the lines turn into moiré. |
 | `--dof F` | macro only | Depth of field at f-stop F, focused on `--center` |
-| Lights | key 18, fill 4, rim 10 | Power scales with scene size, see `area_light()` |
+| Lights | key 18, fill 2.5, rim 10 | Power scales with scene size, see `area_light()` |
